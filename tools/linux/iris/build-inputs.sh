@@ -117,8 +117,8 @@ export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 export LD_LIBRARY_PATH="$PREFIX/lib:${LD_LIBRARY_PATH:-}"
 export CFLAGS="-O2"
 
-cd /build
 mkdir -p /build
+cd /build
 
 # --- libgpg-error ---
 echo "=== libgpg-error ==="
