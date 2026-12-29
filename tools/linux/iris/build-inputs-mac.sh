@@ -142,7 +142,9 @@ compile_libconfig &
 compile_libsoxr &
 compile_nqptp &
 compile_dropbear &
-wait
+FAIL=0
+for job in $(jobs -p); do wait "$job" || FAIL=1; done
+[ "$FAIL" = 0 ] || { echo "wave 1 failed"; exit 1; }
 echo "=== wave 1 compile done ==="
 
 # Install sequentially (libtool installs to the same prefix must not race)
@@ -194,7 +196,9 @@ compile_avahi() {
 
 compile_libgcrypt &
 compile_avahi &
-wait
+FAIL=0
+for job in $(jobs -p); do wait "$job" || FAIL=1; done
+[ "$FAIL" = 0 ] || { echo "wave 2 failed"; exit 1; }
 echo "=== wave 2 compile done ==="
 
 (cd /build/gcrypt/libgcrypt-${LIBGCRYPT_VERSION} && make install)
