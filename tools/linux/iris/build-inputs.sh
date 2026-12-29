@@ -23,7 +23,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 INPUTS=$(cd "$HERE/../../.." && pwd)/inputs
 WORK=${WORK:-/tmp/iris-build-inputs}
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.20"
-ALPINE_MINI="alpine-minirootfs-3.20.6-armv7.tar.gz"
+ALPINE_MINI="alpine-minirootfs-3.20.10-armv7.tar.gz"
 
 SHAIRPORT_VERSION=4.3.5
 NQPTP_VERSION=1.2.5
@@ -68,7 +68,7 @@ if [ -z "$INNER" ]; then
         say "using cached $MINI"
     else
         say "downloading Alpine minirootfs..."
-        curl -sL "$ALPINE_MIRROR/releases/armv7/$ALPINE_MINI" -o "$MINI"
+        curl -fSL "$ALPINE_MIRROR/releases/armv7/$ALPINE_MINI" -o "$MINI"
     fi
 
     # Download apk.static if not available
@@ -81,8 +81,8 @@ if [ -z "$INNER" ]; then
     if [ -z "$APK" ]; then
         say "downloading apk.static..."
         APK="$WORK/apk.static"
-        curl -sL "$ALPINE_MIRROR/main/x86_64/apk-tools-static-2.14.6-r3.apk" -o "$WORK/apk-static.apk"
-        (cd "$WORK" && tar xzf apk-static.apk sbin/apk.static 2>/dev/null)
+        curl -fSL "$ALPINE_MIRROR/main/x86_64/apk-tools-static-2.14.15-r0.apk" -o "$WORK/apk-static.apk"
+        (cd "$WORK" && tar xzf apk-static.apk sbin/apk.static)
         mv "$WORK/sbin/apk.static" "$APK"
         chmod +x "$APK"
     fi
