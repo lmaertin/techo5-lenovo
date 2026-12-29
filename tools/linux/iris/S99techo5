@@ -1,0 +1,173 @@
+#!/bin/sh
+# techo5 init script for the Lenovo Smart Clock Essential (Iris)
+# Stops Alexa services and starts echod.
+
+ECHOD=/rom/echod
+PIDFILE=/var/run/echod.pid
+
+# Services to stop: Alexa and all related daemons.
+ALEXA_SERVICES="S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify"
+
+stop_alexa() {
+    for svc in $ALEXA_SERVICES; do
+        [ -x /etc/init.d/$svc ] && /etc/init.d/$svc stop >/dev/null 2>&1
+    done
+    killall -q SampleApp avs_moniter.sh ace_eventmgr initDB 2>/dev/null
+    killall -q lightDaemon ledmngr lpsensor gsensor 2>/dev/null
+    # Tonly/Lenovo daemons that fight echod for buttons, display, amp and CPU:
+    killall -q tonly_button tonly_program tonly_base tonly_ota 2>/dev/null
+    killall -q ledscreen MRMApp intercom tl_miniplayer ffsd_test 2>/dev/null
+    killall -q ffsd-check.sh wifisvc 2>/dev/null
+    sleep 1
+    # Force-kill anything that ignored SIGTERM.
+    killall -9 -q MRMApp wifisvc 2>/dev/null
+}
+
+setup_wifi() {
+    if [ ! -d /run/wpa ]; then
+        mkdir -p /run/wpa
+    fi
+    if [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ]; then
+        ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0
+    fi
+}
+
+setup_bluetooth() {
+    if ! pidof bluealsa >/dev/null 2>&1; then
+        bluealsa -p a2dp-sink &
+    fi
+}
+
+setup_ssh() {
+    # dropbearmulti provides dropbear + dropbearkey in one binary
+    if [ -f /rom/usr/sbin/dropbearmulti ]; then
+        ln -sf /rom/usr/sbin/dropbearmulti /usr/sbin/dropbearmulti
+        ln -sf /rom/usr/sbin/dropbearmulti /usr/sbin/dropbear
+        ln -sf /rom/usr/sbin/dropbearmulti /usr/sbin/dropbearkey
+    fi
+    # Slot marker: tells echod this is a slot boot where SSH is available
+    mkdir -p /run/techo5
+    touch /run/techo5/slot
+    # Host keys directory on persistent storage
+    mkdir -p /data/techo5-linux/dropbear
+    chmod 700 /data/techo5-linux/dropbear
+    ln -sf /data/techo5-linux/dropbear /etc/dropbear 2>/dev/null
+    # Pre-generate host keys so dropbear starts without delay
+    for kt in rsa ecdsa ed25519; do
+        kf="/data/techo5-linux/dropbear/dropbear_${kt}_host_key"
+        [ -f "$kf" ] || dropbearkey -t $kt -f "$kf" >/dev/null 2>&1
+    done
+    # SSH keys directory and symlink so dropbear finds authorized_keys
+    mkdir -p /data/misc/echolocal/ssh
+    chmod 700 /data/misc/echolocal/ssh
+    mkdir -p /root
+    ln -sfn /data/misc/echolocal/ssh /root/.ssh
+}
+
+setup_airplay() {
+    # avahi user and group (needed by avahi-daemon to drop root privileges)
+    if ! grep -q "^avahi:" /etc/passwd 2>/dev/null; then
+        echo "avahi:x:498:498:Avahi mDNS daemon:/var/run/avahi-daemon:/bin/false" >> /etc/passwd
+        echo "avahi:x:498:" >> /etc/group
+    fi
+    # Symlinks so echod finds the binaries at the standard paths
+    [ -f /rom/usr/sbin/avahi-daemon ] && ln -sf /rom/usr/sbin/avahi-daemon /usr/sbin/avahi-daemon
+    [ -f /rom/usr/bin/shairport-sync ] && ln -sf /rom/usr/bin/shairport-sync /usr/bin/shairport-sync
+    # AirPlay 2 binaries
+    mkdir -p /usr/local/bin
+    [ -f /rom/usr/local/bin/techo5-shairport-sync ] && ln -sf /rom/usr/local/bin/techo5-shairport-sync /usr/local/bin/techo5-shairport-sync
+    [ -f /rom/usr/local/bin/techo5-nqptp ] && ln -sf /rom/usr/local/bin/techo5-nqptp /usr/local/bin/techo5-nqptp
+    for lib in libavahi-common.so.3 libavahi-client.so.3 libavahi-core.so.7 libdaemon.so.0 libcap.so.2 libconfig.so.9; do
+        [ -f "/rom/usr/lib/airplay/$lib" ] && ln -sf "/rom/usr/lib/airplay/$lib" "/usr/lib/$lib"
+    done
+    # D-Bus policy for avahi
+    if [ ! -f /etc/dbus-1/system.d/avahi-dbus.conf ] && [ -f /rom/etc/avahi-dbus.conf ]; then
+        cp /rom/etc/avahi-dbus.conf /etc/dbus-1/system.d/avahi-dbus.conf
+        kill -HUP $(pidof dbus-daemon) 2>/dev/null
+    fi
+    mkdir -p /etc/avahi/services /run/avahi-daemon
+    chown avahi:avahi /run/avahi-daemon 2>/dev/null
+    # streaming user (shairport-sync drops privileges to this)
+    if ! grep -q "^streaming:" /etc/passwd 2>/dev/null; then
+        echo "streaming:x:497:497:Streaming daemon:/tmp:/bin/false" >> /etc/passwd
+        echo "streaming:x:497:" >> /etc/group
+    fi
+    # inet group (Android kernels gate network access on it)
+    if ! grep -q "^inet:" /etc/group 2>/dev/null; then
+        echo "inet:x:3003:streaming" >> /etc/group
+    fi
+}
+
+sync_ntp() {
+    NTPSERVERS=""
+    [ -r /etc/default/ntpd ] && . /etc/default/ntpd
+    [ -z "$NTPSERVERS" ] && NTPSERVERS="0.pool.ntp.org 1.pool.ntp.org"
+    for i in 1 2 3 4 5; do
+        ntpdate -b $NTPSERVERS >/dev/null 2>&1 && break
+        sleep 2
+    done
+}
+
+start() {
+    echo "techo5: stopping Alexa services..."
+    stop_alexa
+
+    echo "techo5: disabling unused Ethernet..."
+    ifconfig eth0 down 2>/dev/null
+
+    echo "techo5: setting up WiFi..."
+    setup_wifi
+
+    echo "techo5: syncing time..."
+    sync_ntp &
+
+    echo "techo5: starting Bluetooth audio..."
+    setup_bluetooth
+
+    echo "techo5: setting up SSH..."
+    setup_ssh
+
+    echo "techo5: setting up AirPlay..."
+    setup_airplay
+
+    echo "techo5: starting echod..."
+    start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run
+    echo "techo5: started (pid $(cat $PIDFILE 2>/dev/null))"
+
+    echo "techo5: starting watchdog..."
+    start-stop-daemon -S -b -x /rom/watchdog.sh -a /bin/sh -- /rom/watchdog.sh
+}
+
+stop() {
+    echo "techo5: stopping watchdog..."
+    for pid in $(ps | grep "watchdog.sh" | grep -v grep | awk '{print $1}'); do
+        kill $pid 2>/dev/null
+    done
+    echo "techo5: stopping echod..."
+    if [ -f $PIDFILE ]; then
+        kill $(cat $PIDFILE) 2>/dev/null
+    fi
+    for pid in $(ps | grep "echod run" | grep -v grep | awk '{print $1}'); do
+        kill $pid 2>/dev/null
+    done
+    sleep 1
+    rm -f $PIDFILE
+}
+
+case "$1" in
+    start)
+        start
+        ;;
+    stop)
+        stop
+        ;;
+    restart)
+        stop
+        sleep 1
+        start
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac

@@ -12,6 +12,7 @@ Assistant. It's the same TECHO5 that runs on the [Echo Shows](https://github.com
 | **ThinkSmart View**, no unlock | CD-18781Y | [install-thinksmart.md](docs/install-thinksmart.md) | Working on several units. Updates come from Home Assistant. |
 | **Smart Clock, 1st gen** (`sparrow`) | CD-24501F | [install-sparrow.md](docs/install-sparrow.md) | Working on two units. You unlock it first, and the installer builds the image on your computer. |
 | **Smart Display 7** (`ivy`) | CD-17302F | [install-ivy.md](docs/install-ivy.md) | Installed on one unit, with the factory firmware. Nobody has tried the installer on the retail firmware yet. [What works so far](tools/linux/ivy/README.md). |
+| **Smart Clock Essential, Alexa** (`iris`) | CD-4N342Y | [install-iris.md](docs/install-iris.md) | Working on one unit. Requires a [hardware unlock](https://github.com/lmaertin/iris-unlock) first (soldering). [What works so far](tools/linux/iris/README.md). |
 
 Each guide has every step in order, from the stock device to Home Assistant, and the way back to Android.
 
@@ -38,6 +39,7 @@ Questions and ideas go to [TECHO5's Discussions](https://github.com/HuskerMinion
 | [tools/linux/thinksmart/](tools/linux/thinksmart/) | The ThinkSmart View's kernel, boot layer and images |
 | [tools/linux/sparrow/](tools/linux/sparrow/) | The Smart Clock's image tools |
 | [tools/linux/ivy/](tools/linux/ivy/) | The Smart Display 7's image tools |
+| [tools/linux/iris/](tools/linux/iris/) | The Smart Clock Essential (Alexa)'s installer and support files |
 | [docs/thinksmart-details.md](docs/thinksmart-details.md) | How the ThinkSmart View is laid out, how it updates, and building your own image |
 
 The program itself, `echod`, is in [techo5](https://github.com/HuskerMinion/techo5), with the parts of it that
@@ -52,6 +54,7 @@ first time you build. To build with your own techo5 checkout, set `TECHO5_TREE` 
 - The ThinkSmart View was ported by [@tfitts](https://github.com/tfitts). It builds on work by rickx, m0s4ik,
   Jetha Chan and the msm8953-mainline and lk2nd projects.
 - The Smart Clock and the Smart Display 7 were ported by [@SwayneManor](https://github.com/SwayneManor).
+- The Smart Clock Essential (Alexa) was ported by [@lmaertin](https://github.com/lmaertin).
 - `echod` began as [EchoLocal](https://github.com/ygelfand/echolocal)'s daemon, by Yuri Gelfand (MIT).
 
 [NOTICE](NOTICE) has the full list.
