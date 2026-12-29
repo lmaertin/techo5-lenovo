@@ -82,7 +82,7 @@ compile_libdaemon() {
     mkdir -p /build/daemon && cd /build/daemon
     curl -sL "http://0pointer.de/lennart/projects/libdaemon/libdaemon-${LIBDAEMON_VERSION}.tar.gz" | tar xz
     cd "libdaemon-${LIBDAEMON_VERSION}"
-    ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-lynx
+    ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-lynx --disable-examples
     make -j$JOBS
 }
 
