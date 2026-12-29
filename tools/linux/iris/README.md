@@ -83,11 +83,25 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
 | `watchdog.sh` | Monitors echod and restarts it on crash or hang |
 | `overlay/etc/techo5/device.conf` | Board identity and boot configuration |
-| `speaker/` | Speaker tuning files (FIR EQ from stock tonlyeq) |
-| `airplay/` | Prebuilt shairport-sync and nqptp binaries (armhf) |
-| `ssh/bin/dropbearmulti` | Dropbear 2024.86 multi-binary (armhf, key-auth only) |
+| `speaker/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
+| `airplay/` | AirPlay binaries and libs (built by `build-inputs.sh`) |
+| `ssh/bin/` | Dropbear SSH (built by `build-inputs.sh`) |
+| `build-inputs.sh` | Builds all AirPlay and SSH binaries from source in Docker |
+| `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
 
-The Go source files for the Iris board hooks live in the main
-[techo5](https://github.com/HuskerMinion/techo5) repository under `echod/internal/`, with the
-`iris` build tag. A reference copy is kept in
-[iris-unlock/techo5-iris/echod/](https://github.com/lmaertin/iris-unlock/tree/main/techo5-iris/echod).
+## Building the support binaries
+
+The AirPlay stack (shairport-sync, nqptp, avahi-daemon, shared libraries) and Dropbear SSH are
+built from source inside an ARM Alpine container. No cross compiler needed — only Docker and QEMU
+binfmt:
+
+```bash
+# One-time: register QEMU ARM binfmt
+docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+
+# Build everything
+./build-inputs.sh
+```
+
+This produces `airplay/bin/`, `airplay/lib/` and `ssh/bin/` from upstream sources. The built
+binaries are not checked in.

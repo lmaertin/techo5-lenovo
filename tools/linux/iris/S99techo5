@@ -72,13 +72,11 @@ setup_airplay() {
     fi
     # Symlinks so echod finds the binaries at the standard paths
     [ -f /rom/usr/sbin/avahi-daemon ] && ln -sf /rom/usr/sbin/avahi-daemon /usr/sbin/avahi-daemon
-    [ -f /rom/usr/bin/shairport-sync ] && ln -sf /rom/usr/bin/shairport-sync /usr/bin/shairport-sync
-    # AirPlay 2 binaries
     mkdir -p /usr/local/bin
     [ -f /rom/usr/local/bin/techo5-shairport-sync ] && ln -sf /rom/usr/local/bin/techo5-shairport-sync /usr/local/bin/techo5-shairport-sync
     [ -f /rom/usr/local/bin/techo5-nqptp ] && ln -sf /rom/usr/local/bin/techo5-nqptp /usr/local/bin/techo5-nqptp
-    for lib in libavahi-common.so.3 libavahi-client.so.3 libavahi-core.so.7 libdaemon.so.0 libcap.so.2 libconfig.so.9; do
-        [ -f "/rom/usr/lib/airplay/$lib" ] && ln -sf "/rom/usr/lib/airplay/$lib" "/usr/lib/$lib"
+    for lib in /rom/usr/lib/airplay/*.so*; do
+        [ -f "$lib" ] && ln -sf "$lib" "/usr/lib/$(basename "$lib")"
     done
     # D-Bus policy for avahi
     if [ ! -f /etc/dbus-1/system.d/avahi-dbus.conf ] && [ -f /rom/etc/avahi-dbus.conf ]; then

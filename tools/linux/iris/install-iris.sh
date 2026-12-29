@@ -167,19 +167,24 @@ adb shell "mkdir -p /rom/tuning"
 adb push "$SCRIPT_DIR/speaker/EQ_100.cfg" /rom/tuning/EQ_100.cfg
 adb push "$SCRIPT_DIR/speaker/MBCL.cfg" /rom/tuning/MBCL.cfg
 
+echo "    Checking built binaries (run build-inputs.sh first)..."
+for f in ssh/bin/dropbearmulti airplay/bin/avahi-daemon airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp; do
+    [ -f "$SCRIPT_DIR/$f" ] || { echo "ERROR: $f not found — run build-inputs.sh first" >&2; exit 1; }
+done
+
 echo "    Pushing SSH (dropbear)..."
 adb push "$SCRIPT_DIR/ssh/bin/dropbearmulti" /rom/usr/sbin/dropbearmulti
 adb shell "chmod 755 /rom/usr/sbin/dropbearmulti"
 
 echo "    Pushing AirPlay binaries and libraries..."
-adb shell "mkdir -p /rom/usr/sbin /rom/usr/bin /rom/usr/local/bin /rom/usr/lib/airplay"
+adb shell "mkdir -p /rom/usr/sbin /rom/usr/local/bin /rom/usr/lib/airplay"
 adb push "$SCRIPT_DIR/airplay/bin/avahi-daemon" /rom/usr/sbin/avahi-daemon
-adb push "$SCRIPT_DIR/airplay/bin/shairport-sync" /rom/usr/bin/shairport-sync
 adb push "$SCRIPT_DIR/airplay/bin/techo5-shairport-sync" /rom/usr/local/bin/techo5-shairport-sync
 adb push "$SCRIPT_DIR/airplay/bin/techo5-nqptp" /rom/usr/local/bin/techo5-nqptp
-adb shell "chmod 755 /rom/usr/sbin/avahi-daemon /rom/usr/bin/shairport-sync /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
-for lib in libavahi-common.so.3 libavahi-client.so.3 libavahi-core.so.7 libdaemon.so.0 libcap.so.2 libconfig.so.9; do
-    adb push "$SCRIPT_DIR/airplay/lib/$lib" "/rom/usr/lib/airplay/$lib"
+adb shell "chmod 755 /rom/usr/sbin/avahi-daemon /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
+for lib in "$SCRIPT_DIR"/airplay/lib/*.so*; do
+    [ -f "$lib" ] || continue
+    adb push "$lib" "/rom/usr/lib/airplay/$(basename "$lib")"
 done
 adb shell "mkdir -p /rom/etc"
 adb push "$SCRIPT_DIR/airplay/avahi-dbus.conf" /rom/etc/avahi-dbus.conf
