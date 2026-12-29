@@ -21,7 +21,7 @@ umask 022
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 INPUTS=$(cd "$HERE/../../.." && pwd)/inputs
-WORK=${WORK:-/tmp/iris-build-inputs}
+WORK=${WORK:-$HOME/iris-build-inputs}
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.20"
 ALPINE_MINI="alpine-minirootfs-3.20.10-armv7.tar.gz"
 
