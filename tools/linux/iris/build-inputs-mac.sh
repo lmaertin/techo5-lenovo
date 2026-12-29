@@ -41,7 +41,7 @@ FROM alpine:3.20
 RUN apk add --no-cache \
     build-base cmake meson ninja pkgconf autoconf automake libtool \
     linux-headers git curl \
-    openssl-dev alsa-lib-dev dbus-dev expat-dev \
+    openssl-dev alsa-lib-dev dbus-dev expat-dev gdbm-dev \
     glib-dev intltool gettext-dev xmltoman libcap-dev
 RUN mkdir -p /out/airplay/bin /out/airplay/lib /out/ssh/bin /build
 DOCKERFILE

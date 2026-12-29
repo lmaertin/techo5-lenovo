@@ -103,7 +103,7 @@ say "installing build tools in chroot..."
 "$APK" --root "$R" --arch armv7 --no-cache add \
     build-base cmake meson ninja pkgconf autoconf automake libtool \
     linux-headers git curl \
-    openssl-dev alsa-lib-dev dbus-dev expat-dev \
+    openssl-dev alsa-lib-dev dbus-dev expat-dev gdbm-dev \
     glib-dev intltool gettext-dev xmltoman libcap-dev >/dev/null
 
 mkdir -p "$R/out/airplay/bin" "$R/out/airplay/lib" "$R/out/ssh/bin"
