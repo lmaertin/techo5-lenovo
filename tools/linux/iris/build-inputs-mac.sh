@@ -135,16 +135,26 @@ compile_dropbear() {
     make -j$JOBS MULTI=1 PROGRAMS="dropbear dropbearkey dbclient scp"
 }
 
-compile_libgpg_error &
-compile_libdaemon &
-compile_libpopt &
-compile_libconfig &
-compile_libsoxr &
-compile_nqptp &
-compile_dropbear &
+mkdir -p /tmp/buildlogs
+compile_libgpg_error >/tmp/buildlogs/libgpg_error.log 2>&1 &
+compile_libdaemon    >/tmp/buildlogs/libdaemon.log    2>&1 &
+compile_libpopt      >/tmp/buildlogs/libpopt.log      2>&1 &
+compile_libconfig    >/tmp/buildlogs/libconfig.log    2>&1 &
+compile_libsoxr      >/tmp/buildlogs/libsoxr.log      2>&1 &
+compile_nqptp        >/tmp/buildlogs/nqptp.log        2>&1 &
+compile_dropbear     >/tmp/buildlogs/dropbear.log     2>&1 &
 FAIL=0
 for job in $(jobs -p); do wait "$job" || FAIL=1; done
-[ "$FAIL" = 0 ] || { echo "wave 1 failed"; exit 1; }
+if [ "$FAIL" = 1 ]; then
+    echo "=== wave 1 FAILED — logs: ==="
+    for f in /tmp/buildlogs/*.log; do
+        if grep -qiE "error|fatal|failed" "$f" 2>/dev/null; then
+            echo "--- $(basename "$f") (last 20 lines) ---"
+            tail -20 "$f"
+        fi
+    done
+    exit 1
+fi
 echo "=== wave 1 compile done ==="
 
 # Install sequentially (libtool installs to the same prefix must not race)
@@ -194,11 +204,20 @@ compile_avahi() {
     make -j$JOBS
 }
 
-compile_libgcrypt &
-compile_avahi &
+compile_libgcrypt >/tmp/buildlogs/libgcrypt.log 2>&1 &
+compile_avahi     >/tmp/buildlogs/avahi.log     2>&1 &
 FAIL=0
 for job in $(jobs -p); do wait "$job" || FAIL=1; done
-[ "$FAIL" = 0 ] || { echo "wave 2 failed"; exit 1; }
+if [ "$FAIL" = 1 ]; then
+    echo "=== wave 2 FAILED — logs: ==="
+    for f in /tmp/buildlogs/libgcrypt.log /tmp/buildlogs/avahi.log; do
+        if grep -qiE "error|fatal|failed" "$f" 2>/dev/null; then
+            echo "--- $(basename "$f") (last 20 lines) ---"
+            tail -20 "$f"
+        fi
+    done
+    exit 1
+fi
 echo "=== wave 2 compile done ==="
 
 (cd /build/gcrypt/libgcrypt-${LIBGCRYPT_VERSION} && make install)
