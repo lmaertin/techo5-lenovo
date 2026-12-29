@@ -12,7 +12,7 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
    four wires to test pads on the power board to get a USB connection, then use
    [iris-unlock](https://github.com/lmaertin/iris-unlock) to write a data partition overlay
    that enables ADB root. See that repository's [HOWTO](https://github.com/lmaertin/iris-unlock/blob/main/HOWTO.md)
-   for the full hardware guide with photos of the solder points.
+   for the full hardware guide.
 
 2. **ADB** (`adb`) installed on your computer and the clock reachable over USB.
 

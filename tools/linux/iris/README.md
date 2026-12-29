@@ -19,7 +19,7 @@ requires a hardware unlock:
    burn mode and optionally unlock the bootloader
 
 See the [iris-unlock repository](https://github.com/lmaertin/iris-unlock) for the full unlock
-guide, hardware photos and pad locations.
+guide and pad locations.
 
 ## How it boots
 
