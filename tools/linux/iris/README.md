@@ -52,9 +52,25 @@ TECHO5's init script (`S99techo5`) runs last:
 | Buttons | 4× GPIO | Vol- (417), Vol+ (418), Action (504), Alarm (411) | |
 | Mute switch | Hardware | Back of device | Cuts mic + display mute icon, not readable in software |
 
+## Building
+
+Build the AirPlay and SSH binaries first (outputs to `inputs/iris/`):
+
+```bash
+cd tools/linux/iris
+./build-inputs.sh
+```
+
+This builds shairport-sync, nqptp, avahi, Dropbear and all required shared libraries from source
+inside an armv7 Alpine container (requires Docker and QEMU binfmt). One-time QEMU setup:
+
+```bash
+docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+```
+
 ## Installing
 
-After unlocking with [iris-unlock](https://github.com/lmaertin/iris-unlock):
+After unlocking with [iris-unlock](https://github.com/lmaertin/iris-unlock) and building inputs:
 
 ```bash
 cd tools/linux/iris
@@ -79,29 +95,15 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 
 | Path | What |
 | --- | --- |
+| `build-inputs.sh` | Builds all AirPlay and SSH binaries from source into `inputs/iris/` |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
+| `deploy.sh` | Quick redeploy of echod + tuning (dev workflow) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
 | `watchdog.sh` | Monitors echod and restarts it on crash or hang |
 | `overlay/etc/techo5/device.conf` | Board identity and boot configuration |
-| `speaker/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
-| `airplay/` | AirPlay binaries and libs (shairport-sync, nqptp, avahi) |
-| `ssh/bin/dropbearmulti` | Dropbear 2024.86 multi-binary (armhf, key-auth only) |
-| `build-inputs.sh` | Rebuilds all AirPlay and SSH binaries from source in Docker |
+| `overlay/etc/avahi-dbus.conf` | D-Bus policy for avahi-daemon |
+| `overlay/tuning/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
 | `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
-
-## Rebuilding binaries from source
-
-The pre-built binaries in `airplay/` and `ssh/` are checked in and ready to use. To rebuild
-them from upstream source (e.g. to update versions), run `build-inputs.sh` in a Docker
-environment with QEMU ARM binfmt:
-
-```bash
-# One-time: register QEMU ARM binfmt
-docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-
-# Rebuild everything
-./build-inputs.sh
-```
 
 ## Known issues
 

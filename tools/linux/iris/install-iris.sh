@@ -1,25 +1,30 @@
 #!/bin/bash
 # Install techo5 on a Lenovo Smart Clock Essential (Iris)
 #
-# Prerequisite: iris_unlock.py --unlock from this repo has been run,
+# Prerequisite: iris_unlock.py --unlock-bootloader from iris-unlock has been run,
 # and the device is reachable via ADB (adb devices shows it).
 #
+# Before running this, build the binaries:
+#   ./build-inputs.sh
+#
 # This script:
-#   1. Generates a device name and HA key (or uses existing ones)
-#   2. Stops Alexa services
-#   3. Sets up WiFi (wpa_supplicant symlink for echod/Improv)
-#   4. Pushes echod, tuning, and init script to /rom
-#   5. Starts echod
+#   1. Checks that build inputs exist (inputs/iris/)
+#   2. Generates a device name and HA key (or uses existing ones)
+#   3. Stops Alexa services
+#   4. Sets up WiFi (wpa_supplicant symlink for echod/Improv)
+#   5. Pushes echod, tuning, and init script to /rom
+#   6. Starts echod
 #
 # Usage:
-#   ./setup.sh                       # interactive: asks for device name
-#   ./setup.sh --name "Bedroom"      # non-interactive
-#   ./setup.sh --name "Bedroom" --wifi "MyNetwork" --wifi-pass "secret"
+#   ./install-iris.sh                       # interactive: asks for device name
+#   ./install-iris.sh --name "Bedroom"      # non-interactive
+#   ./install-iris.sh --name "Bedroom" --wifi "MyNetwork" --wifi-pass "secret"
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+INPUTS="$REPO_DIR/inputs/iris"
 
 # --- Parse arguments ---
 DEVICE_NAME=""
@@ -46,6 +51,23 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# --- Check build inputs ---
+echo "--- Checking build inputs..."
+MISSING=""
+for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/avahi-daemon \
+         ssh/bin/dropbearmulti; do
+    [ -f "$INPUTS/$f" ] || MISSING="$MISSING  $f"
+done
+if [ -n "$MISSING" ]; then
+    echo "ERROR: Build inputs missing in $INPUTS/:"
+    echo "$MISSING"
+    echo ""
+    echo "Run build-inputs.sh first:"
+    echo "  cd $(dirname "$0") && ./build-inputs.sh"
+    exit 1
+fi
+echo "    Build inputs OK"
+
 # --- Check ADB ---
 echo "--- Checking ADB connection..."
 if ! adb get-state >/dev/null 2>&1; then
@@ -58,7 +80,6 @@ echo "    Device: $SERIAL"
 
 # --- Device name ---
 if [ -z "$DEVICE_NAME" ]; then
-    # Check if already set on device
     EXISTING_NAME=$(adb shell "cat /data/misc/techo5/name 2>/dev/null" | tr -d '\r\n')
     if [ -n "$EXISTING_NAME" ]; then
         echo "    Existing name: $EXISTING_NAME"
@@ -94,7 +115,6 @@ if [ -n "$ECHOD_BINARY" ]; then
         exit 1
     fi
 else
-    # Try to find the techo5 repo
     TECHO5_DIR=""
     for d in "$REPO_DIR/../techo5" "$HOME/techo5" /home/*/techo5; do
         if [ -f "$d/echod/cmd/echod/main.go" ]; then
@@ -145,7 +165,6 @@ WPAEOF
     echo "    Configured WiFi: $WIFI_SSID"
     adb shell 'killall -HUP wpa_supplicant 2>/dev/null; true'
 fi
-# Ensure wpa_supplicant symlink for echod
 adb shell 'mkdir -p /run/wpa; [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ] && ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0; true'
 
 # --- Write name and key ---
@@ -164,25 +183,25 @@ adb shell "chmod 755 /rom/echod"
 
 echo "    Pushing tuning files..."
 adb shell "mkdir -p /rom/tuning"
-adb push "$SCRIPT_DIR/speaker/EQ_100.cfg" /rom/tuning/EQ_100.cfg
-adb push "$SCRIPT_DIR/speaker/MBCL.cfg" /rom/tuning/MBCL.cfg
+adb push "$SCRIPT_DIR/overlay/tuning/EQ_100.cfg" /rom/tuning/EQ_100.cfg
+adb push "$SCRIPT_DIR/overlay/tuning/MBCL.cfg" /rom/tuning/MBCL.cfg
 
 echo "    Pushing SSH (dropbear)..."
-adb push "$SCRIPT_DIR/ssh/bin/dropbearmulti" /rom/usr/sbin/dropbearmulti
+adb push "$INPUTS/ssh/bin/dropbearmulti" /rom/usr/sbin/dropbearmulti
 adb shell "chmod 755 /rom/usr/sbin/dropbearmulti"
 
 echo "    Pushing AirPlay binaries and libraries..."
 adb shell "mkdir -p /rom/usr/sbin /rom/usr/local/bin /rom/usr/lib/airplay"
-adb push "$SCRIPT_DIR/airplay/bin/avahi-daemon" /rom/usr/sbin/avahi-daemon
-adb push "$SCRIPT_DIR/airplay/bin/techo5-shairport-sync" /rom/usr/local/bin/techo5-shairport-sync
-adb push "$SCRIPT_DIR/airplay/bin/techo5-nqptp" /rom/usr/local/bin/techo5-nqptp
+adb push "$INPUTS/airplay/bin/avahi-daemon" /rom/usr/sbin/avahi-daemon
+adb push "$INPUTS/airplay/bin/techo5-shairport-sync" /rom/usr/local/bin/techo5-shairport-sync
+adb push "$INPUTS/airplay/bin/techo5-nqptp" /rom/usr/local/bin/techo5-nqptp
 adb shell "chmod 755 /rom/usr/sbin/avahi-daemon /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
-for lib in "$SCRIPT_DIR"/airplay/lib/*.so*; do
+for lib in "$INPUTS"/airplay/lib/*.so*; do
     [ -f "$lib" ] || continue
     adb push "$lib" "/rom/usr/lib/airplay/$(basename "$lib")"
 done
 adb shell "mkdir -p /rom/etc"
-adb push "$SCRIPT_DIR/airplay/avahi-dbus.conf" /rom/etc/avahi-dbus.conf
+adb push "$SCRIPT_DIR/overlay/etc/avahi-dbus.conf" /rom/etc/avahi-dbus.conf
 
 echo "    Pushing watchdog..."
 adb push "$SCRIPT_DIR/watchdog.sh" /rom/watchdog.sh

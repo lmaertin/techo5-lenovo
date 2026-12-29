@@ -6,7 +6,4 @@
 *.txt text eol=lf
 TECHO5_VERSION text eol=lf
 tools/linux/** text eol=lf
-tools/linux/iris/airplay/bin/* binary
-tools/linux/iris/airplay/lib/* binary
-tools/linux/iris/ssh/bin/* binary
-tools/linux/iris/speaker/*.cfg binary
+tools/linux/iris/overlay/tuning/*.cfg binary

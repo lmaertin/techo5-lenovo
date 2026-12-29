@@ -29,8 +29,8 @@ adb shell "chmod +x /rom/echod"
 
 echo "--- Pushing tuning files"
 adb shell "mkdir -p /rom/tuning"
-adb push "$SCRIPT_DIR/speaker/EQ_100.cfg" /rom/tuning/EQ_100.cfg
-adb push "$SCRIPT_DIR/speaker/MBCL.cfg" /rom/tuning/MBCL.cfg
+adb push "$SCRIPT_DIR/overlay/tuning/EQ_100.cfg" /rom/tuning/EQ_100.cfg
+adb push "$SCRIPT_DIR/overlay/tuning/MBCL.cfg" /rom/tuning/MBCL.cfg
 
 echo "--- Pushing init script"
 adb push "$SCRIPT_DIR/S99techo5" /rom/etc/init.d/S99techo5

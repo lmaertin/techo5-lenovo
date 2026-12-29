@@ -1,18 +1,18 @@
 #!/bin/bash
-# build-inputs.sh — build all Iris AirPlay + SSH binaries from source
+# build-inputs.sh — build all Iris AirPlay + SSH binaries from source into inputs/iris/
 #
-# Produces (into airplay/bin, airplay/lib, ssh/bin):
-#   techo5-shairport-sync   shairport-sync 4.3.5 with AirPlay 1+2, metadata support
-#   techo5-nqptp            nqptp (PTP implementation for AirPlay 2)
-#   avahi-daemon             mDNS/DNS-SD daemon
-#   dropbearmulti            Dropbear SSH 2024.86 (key-only, no password auth)
-#   libavahi-*.so, libdaemon, libcap, libconfig, libpopt, libsoxr, libgcrypt, libgpg-error
+# Produces (into inputs/iris/):
+#   airplay/bin/techo5-shairport-sync   shairport-sync 4.3.5 with AirPlay 1+2, metadata
+#   airplay/bin/techo5-nqptp            nqptp 1.2.5 (PTP for AirPlay 2)
+#   airplay/bin/avahi-daemon            mDNS/DNS-SD daemon
+#   ssh/bin/dropbearmulti               Dropbear 2024.86 (key-only, no password auth)
+#   airplay/lib/*.so                    shared libraries for the above
 #
 # Requirements: docker (or podman) on the host. No cross compiler needed —
 # everything is built natively inside an armv7 Alpine container via QEMU user
 # emulation.
 #
-#   build-inputs.sh [-w <workdir>]
+#   build-inputs.sh [-i <inputs>] [-w <workdir>]
 #
 # To set up QEMU binfmt (once, needs root):
 #   docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
@@ -20,6 +20,7 @@ set -euo pipefail
 umask 022
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+INPUTS=$(cd "$HERE/../../.." && pwd)/inputs
 WORK=${WORK:-/tmp/iris-build-inputs}
 CONTAINER_CMD=${CONTAINER_CMD:-docker}
 
@@ -36,6 +37,7 @@ LIBGPGERROR_VERSION=1.51
 
 while [ $# -gt 0 ]; do
     case "$1" in
+    -i) INPUTS=$2; shift 2;;
     -w) WORK=$2; shift 2;;
     *) echo "build-inputs: unknown argument $1" >&2; exit 1;;
     esac
@@ -43,7 +45,8 @@ done
 
 say() { echo "build-inputs: $*"; }
 
-say "output goes to $HERE/airplay/ and $HERE/ssh/"
+OUT="$INPUTS/iris"
+say "output goes to $OUT/"
 say "work directory: $WORK"
 
 # Register QEMU binfmt if not already set up
@@ -124,7 +127,6 @@ cd /build
 # --- libcap ---
 echo "=== libcap ==="
 apk add --no-cache libcap-dev
-# use Alpine's libcap
 
 # --- Avahi ---
 echo "=== avahi ==="
@@ -175,7 +177,6 @@ echo "=== dropbear ==="
 curl -sL "https://matt.ucc.asn.au/dropbear/releases/dropbear-${DROPBEAR_VERSION}.tar.bz2" | tar xj
 cd "dropbear-${DROPBEAR_VERSION}"
 ./configure --prefix=$PREFIX --disable-wtmp --disable-lastlog --disable-syslog
-# Disable password auth at compile time
 sed -i 's/^#define DROPBEAR_SVR_PASSWORD_AUTH 1/#define DROPBEAR_SVR_PASSWORD_AUTH 0/' default_options.h 2>/dev/null || \
 sed -i 's/^#define ENABLE_SVR_PASSWORD_AUTH 1/#define ENABLE_SVR_PASSWORD_AUTH 0/' localoptions.h 2>/dev/null || true
 make -j$JOBS MULTI=1 PROGRAMS="dropbear dropbearkey dbclient scp"
@@ -186,16 +187,13 @@ cd /build
 echo "=== collecting ==="
 strip /out/airplay/bin/* /out/ssh/bin/*
 
-# Copy the avahi daemon
 cp $PREFIX/sbin/avahi-daemon /out/airplay/bin/avahi-daemon
 strip /out/airplay/bin/avahi-daemon
 
-# Collect only the shared libs we actually need
 for lib in \
     libavahi-client.so.3 libavahi-common.so.3 libavahi-core.so.7 \
     libdaemon.so.0 libconfig.so libpopt.so.0 libsoxr.so.0 \
     libgcrypt.so.20 libgpg-error.so.0; do
-    # Find the actual file (may be a symlink)
     real=$(find $PREFIX/lib -name "${lib}*" -not -type d | head -1)
     if [ -n "$real" ]; then
         target=$(readlink -f "$real")
@@ -203,7 +201,6 @@ for lib in \
         strip "/out/airplay/lib/$(basename "$real")" 2>/dev/null || true
     fi
 done
-# libcap from Alpine
 cp /usr/lib/libcap.so.2* /out/airplay/lib/
 strip /out/airplay/lib/libcap.so.2* 2>/dev/null || true
 
@@ -213,7 +210,6 @@ BUILDSCRIPT
 
 chmod +x "$WORK/build.sh"
 
-# Pass version variables into the container
 say "starting ARM build container..."
 $CONTAINER_CMD run --rm \
     --platform linux/arm/v7 \
@@ -232,18 +228,17 @@ $CONTAINER_CMD run --rm \
     alpine:3.20 /bin/sh /build/build.sh
 
 say "copying outputs..."
-# Install built binaries
-install -m 755 "$WORK/out/airplay/bin/techo5-shairport-sync" "$HERE/airplay/bin/techo5-shairport-sync"
-install -m 755 "$WORK/out/airplay/bin/techo5-nqptp"          "$HERE/airplay/bin/techo5-nqptp"
-install -m 755 "$WORK/out/airplay/bin/avahi-daemon"           "$HERE/airplay/bin/avahi-daemon"
-install -m 755 "$WORK/out/ssh/bin/dropbearmulti"              "$HERE/ssh/bin/dropbearmulti"
+mkdir -p "$OUT/airplay/bin" "$OUT/airplay/lib" "$OUT/ssh/bin"
+install -m 755 "$WORK/out/airplay/bin/techo5-shairport-sync" "$OUT/airplay/bin/techo5-shairport-sync"
+install -m 755 "$WORK/out/airplay/bin/techo5-nqptp"          "$OUT/airplay/bin/techo5-nqptp"
+install -m 755 "$WORK/out/airplay/bin/avahi-daemon"           "$OUT/airplay/bin/avahi-daemon"
+install -m 755 "$WORK/out/ssh/bin/dropbearmulti"              "$OUT/ssh/bin/dropbearmulti"
 
-# Install libs
-rm -f "$HERE/airplay/lib/"*.so*
+rm -f "$OUT/airplay/lib/"*.so*
 for lib in "$WORK/out/airplay/lib/"*.so*; do
-    install -m 644 "$lib" "$HERE/airplay/lib/$(basename "$lib")"
+    install -m 644 "$lib" "$OUT/airplay/lib/$(basename "$lib")"
 done
 
 say "checksums:"
-(cd "$HERE" && sha256sum airplay/bin/* airplay/lib/* ssh/bin/*)
-say "done"
+(cd "$OUT" && sha256sum airplay/bin/* airplay/lib/* ssh/bin/*)
+say "done — run install-iris.sh to deploy"
