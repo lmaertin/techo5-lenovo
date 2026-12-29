@@ -51,7 +51,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# --- Check build inputs (auto-build if missing) ---
+# --- Check build inputs ---
 echo "--- Checking build inputs..."
 MISSING=""
 for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/avahi-daemon \
@@ -59,12 +59,10 @@ for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/
     [ -f "$INPUTS/$f" ] || MISSING="$MISSING  $f"
 done
 if [ -n "$MISSING" ]; then
-    echo "    Build inputs missing — running build-inputs.sh..."
-    "$SCRIPT_DIR/build-inputs.sh"
-    for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/avahi-daemon \
-             ssh/bin/dropbearmulti; do
-        [ -f "$INPUTS/$f" ] || { echo "ERROR: build-inputs.sh did not produce $f"; exit 1; }
-    done
+    echo "ERROR: $INPUTS/ missing:$MISSING"
+    echo ""
+    echo "Build them first:  ./build-inputs.sh"
+    exit 1
 fi
 echo "    Build inputs OK"
 
