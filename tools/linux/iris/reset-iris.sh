@@ -30,6 +30,15 @@ if ! adb get-state >/dev/null 2>&1; then
     exit 1
 fi
 SERIAL=$(adb get-serialno 2>/dev/null)
+
+echo "This will remove all techo5 files from Iris ($SERIAL) and restore stock Alexa."
+echo "ADB root access will NOT be affected."
+read -rp "Continue? [y/N] " yn
+case "$yn" in
+    [yY]*) ;;
+    *) echo "Aborted."; exit 0 ;;
+esac
+
 echo "--- Resetting Iris ($SERIAL) to stock..."
 
 # Stop techo5 services first so /rom is not busy
