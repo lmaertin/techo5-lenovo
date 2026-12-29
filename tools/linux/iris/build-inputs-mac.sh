@@ -101,7 +101,7 @@ compile_libconfig() {
     curl -fSL "https://github.com/hyperrealm/libconfig/archive/refs/tags/v${LIBCONFIG_VERSION}.tar.gz" | tar xz
     cd "libconfig-${LIBCONFIG_VERSION}"
     autoreconf -fi
-    ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-cxx
+    ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-cxx --disable-doc
     make -j$JOBS
 }
 
