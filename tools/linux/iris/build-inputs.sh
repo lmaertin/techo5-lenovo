@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-inputs.sh — build all Iris AirPlay + SSH binaries from source into inputs/iris/
+# build-inputs.sh — build Iris AirPlay + SSH binaries from source into inputs/iris/
 #
 # Produces (into inputs/iris/):
 #   airplay/bin/techo5-shairport-sync   shairport-sync 4.3.5 with AirPlay 1+2, metadata
@@ -8,21 +8,22 @@
 #   ssh/bin/dropbearmulti               Dropbear 2024.86 (key-only, no password auth)
 #   airplay/lib/*.so                    shared libraries for the above
 #
-# Requirements: docker (or podman) on the host. No cross compiler needed —
-# everything is built natively inside an armv7 Alpine container via QEMU user
-# emulation.
+# Built inside Alpine's armv7 base under qemu-user and a user namespace —
+# same approach as sparrow's build-inputs.sh. No Docker needed.
+#
+# Requirements:
+#   qemu-user-static + binfmt for arm (once: sudo pacman -S qemu-user-static-binfmt)
+#   git, curl
 #
 #   build-inputs.sh [-i <inputs>] [-w <workdir>]
-#
-# To set up QEMU binfmt (once, needs root):
-#   docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 set -euo pipefail
 umask 022
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 INPUTS=$(cd "$HERE/../../.." && pwd)/inputs
 WORK=${WORK:-/tmp/iris-build-inputs}
-CONTAINER_CMD=${CONTAINER_CMD:-docker}
+ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.20"
+ALPINE_MINI="alpine-minirootfs-3.20.6-armv7.tar.gz"
 
 SHAIRPORT_VERSION=4.3.5
 NQPTP_VERSION=1.2.5
@@ -35,38 +36,81 @@ LIBSOXR_VERSION=0.1.3
 LIBGCRYPT_VERSION=1.11.0
 LIBGPGERROR_VERSION=1.51
 
+INNER=
 while [ $# -gt 0 ]; do
     case "$1" in
     -i) INPUTS=$2; shift 2;;
     -w) WORK=$2; shift 2;;
+    --inner) INNER=1; shift;;
     *) echo "build-inputs: unknown argument $1" >&2; exit 1;;
     esac
 done
-
 say() { echo "build-inputs: $*"; }
 
-OUT="$INPUTS/iris"
-say "output goes to $OUT/"
-say "work directory: $WORK"
+if [ -z "$INNER" ]; then
+    [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] || {
+        echo "build-inputs: no qemu-arm binfmt registered." >&2
+        echo "  Arch:   sudo pacman -S qemu-user-static-binfmt && sudo systemctl restart systemd-binfmt" >&2
+        echo "  Debian: sudo apt install qemu-user-static binfmt-support" >&2
+        exit 1
+    }
+    command -v git >/dev/null || { echo "build-inputs: needs git" >&2; exit 1; }
+    command -v curl >/dev/null || { echo "build-inputs: needs curl" >&2; exit 1; }
 
-# Register QEMU binfmt if not already set up
-if [ ! -e /proc/sys/fs/binfmt_misc/qemu-arm ]; then
-    say "setting up QEMU binfmt for ARM..."
-    $CONTAINER_CMD run --rm --privileged multiarch/qemu-user-static --reset -p yes
+    rm -rf "$WORK"
+    mkdir -p "$WORK"
+
+    # Download Alpine minirootfs if not cached
+    MINI="$WORK/$ALPINE_MINI"
+    CACHED=$(ls "$INPUTS"/alpine-minirootfs-*-armv7.tar.gz 2>/dev/null | head -1) || true
+    if [ -n "$CACHED" ]; then
+        MINI="$CACHED"
+        say "using cached $MINI"
+    else
+        say "downloading Alpine minirootfs..."
+        curl -sL "$ALPINE_MIRROR/releases/armv7/$ALPINE_MINI" -o "$MINI"
+    fi
+
+    # Download apk.static if not available
+    APK=${APK:-}
+    if [ -z "$APK" ]; then
+        for p in "$HOME/apk/apk.static" /usr/lib/apk/apk.static; do
+            [ -x "$p" ] && APK="$p" && break
+        done
+    fi
+    if [ -z "$APK" ]; then
+        say "downloading apk.static..."
+        APK="$WORK/apk.static"
+        curl -sL "$ALPINE_MIRROR/main/x86_64/apk-tools-static-2.14.6-r3.apk" -o "$WORK/apk-static.apk"
+        (cd "$WORK" && tar xzf apk-static.apk sbin/apk.static 2>/dev/null)
+        mv "$WORK/sbin/apk.static" "$APK"
+        chmod +x "$APK"
+    fi
+    say "apk: $APK"
+
+    export MINI APK
+    map=--map-auto; command -v newuidmap >/dev/null || map=
+    exec unshare -Ur $map bash "$0" --inner -i "$INPUTS" -w "$WORK"
 fi
 
-rm -rf "$WORK"
-mkdir -p "$WORK/out/airplay/bin" "$WORK/out/airplay/lib" "$WORK/out/ssh/bin"
+# --- Inner (inside user namespace) ---
+R=$WORK/root
+mkdir -p "$R"
+tar -xzf "$MINI" -C "$R"
+cp /etc/resolv.conf "$R/etc/resolv.conf"
 
-cat > "$WORK/build.sh" << 'BUILDSCRIPT'
-#!/bin/sh
-set -eux
-apk add --no-cache \
+say "installing build tools in chroot..."
+"$APK" --root "$R" --arch armv7 --no-cache add \
     build-base cmake meson ninja pkgconf autoconf automake libtool \
     linux-headers git curl \
     openssl-dev alsa-lib-dev dbus-dev expat-dev \
-    glib-dev intltool gettext-dev xmltoman
+    glib-dev intltool gettext-dev xmltoman libcap-dev >/dev/null
 
+mkdir -p "$R/out/airplay/bin" "$R/out/airplay/lib" "$R/out/ssh/bin"
+
+cat > "$R/build.sh" << 'BUILDSCRIPT'
+#!/bin/sh
+set -eux
 JOBS=$(nproc)
 PREFIX=/usr/local
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -74,6 +118,7 @@ export LD_LIBRARY_PATH="$PREFIX/lib:${LD_LIBRARY_PATH:-}"
 export CFLAGS="-O2"
 
 cd /build
+mkdir -p /build
 
 # --- libgpg-error ---
 echo "=== libgpg-error ==="
@@ -123,10 +168,6 @@ cmake -B build -DCMAKE_INSTALL_PREFIX=$PREFIX -DBUILD_SHARED_LIBS=ON -DBUILD_TES
 cmake --build build -j$JOBS
 cmake --install build
 cd /build
-
-# --- libcap ---
-echo "=== libcap ==="
-apk add --no-cache libcap-dev
 
 # --- Avahi ---
 echo "=== avahi ==="
@@ -208,34 +249,33 @@ echo "=== done ==="
 ls -la /out/airplay/bin/ /out/airplay/lib/ /out/ssh/bin/
 BUILDSCRIPT
 
-chmod +x "$WORK/build.sh"
+chmod +x "$R/build.sh"
 
-say "starting ARM build container..."
-$CONTAINER_CMD run --rm \
-    --platform linux/arm/v7 \
-    -v "$WORK:/build" \
-    -v "$WORK/out:/out" \
-    -e "LIBGPGERROR_VERSION=$LIBGPGERROR_VERSION" \
-    -e "LIBGCRYPT_VERSION=$LIBGCRYPT_VERSION" \
-    -e "LIBDAEMON_VERSION=$LIBDAEMON_VERSION" \
-    -e "LIBPOPT_VERSION=$LIBPOPT_VERSION" \
-    -e "LIBCONFIG_VERSION=$LIBCONFIG_VERSION" \
-    -e "LIBSOXR_VERSION=$LIBSOXR_VERSION" \
-    -e "AVAHI_VERSION=$AVAHI_VERSION" \
-    -e "NQPTP_VERSION=$NQPTP_VERSION" \
-    -e "SHAIRPORT_VERSION=$SHAIRPORT_VERSION" \
-    -e "DROPBEAR_VERSION=$DROPBEAR_VERSION" \
-    alpine:3.20 /bin/sh /build/build.sh
+say "starting ARM build in chroot (this takes a while)..."
+chroot "$R" /bin/sh -c "
+    export LIBGPGERROR_VERSION=$LIBGPGERROR_VERSION
+    export LIBGCRYPT_VERSION=$LIBGCRYPT_VERSION
+    export LIBDAEMON_VERSION=$LIBDAEMON_VERSION
+    export LIBPOPT_VERSION=$LIBPOPT_VERSION
+    export LIBCONFIG_VERSION=$LIBCONFIG_VERSION
+    export LIBSOXR_VERSION=$LIBSOXR_VERSION
+    export AVAHI_VERSION=$AVAHI_VERSION
+    export NQPTP_VERSION=$NQPTP_VERSION
+    export SHAIRPORT_VERSION=$SHAIRPORT_VERSION
+    export DROPBEAR_VERSION=$DROPBEAR_VERSION
+    /bin/sh /build.sh
+"
 
+OUT="$INPUTS/iris"
 say "copying outputs..."
 mkdir -p "$OUT/airplay/bin" "$OUT/airplay/lib" "$OUT/ssh/bin"
-install -m 755 "$WORK/out/airplay/bin/techo5-shairport-sync" "$OUT/airplay/bin/techo5-shairport-sync"
-install -m 755 "$WORK/out/airplay/bin/techo5-nqptp"          "$OUT/airplay/bin/techo5-nqptp"
-install -m 755 "$WORK/out/airplay/bin/avahi-daemon"           "$OUT/airplay/bin/avahi-daemon"
-install -m 755 "$WORK/out/ssh/bin/dropbearmulti"              "$OUT/ssh/bin/dropbearmulti"
+install -m 755 "$R/out/airplay/bin/techo5-shairport-sync" "$OUT/airplay/bin/techo5-shairport-sync"
+install -m 755 "$R/out/airplay/bin/techo5-nqptp"          "$OUT/airplay/bin/techo5-nqptp"
+install -m 755 "$R/out/airplay/bin/avahi-daemon"           "$OUT/airplay/bin/avahi-daemon"
+install -m 755 "$R/out/ssh/bin/dropbearmulti"              "$OUT/ssh/bin/dropbearmulti"
 
 rm -f "$OUT/airplay/lib/"*.so*
-for lib in "$WORK/out/airplay/lib/"*.so*; do
+for lib in "$R/out/airplay/lib/"*.so*; do
     install -m 644 "$lib" "$OUT/airplay/lib/$(basename "$lib")"
 done
 
