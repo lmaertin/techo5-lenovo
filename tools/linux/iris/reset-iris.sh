@@ -1,0 +1,73 @@
+#!/bin/bash
+# Reset an Iris device to stock Alexa firmware (keeps root/unlock intact).
+#
+# Removes all techo5 files from /rom and clears the data overlay so the
+# stock Alexa services start again on next boot. ADB root access from
+# iris-unlock is NOT affected — you can re-run install-iris.sh afterwards.
+#
+# Usage:
+#   ./reset-iris.sh           # reset and reboot
+#   ./reset-iris.sh --no-reboot   # reset without rebooting
+
+set -euo pipefail
+
+REBOOT=1
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --no-reboot) REBOOT=0; shift ;;
+        -h|--help)
+            echo "Usage: $0 [--no-reboot]"
+            echo "Resets the Iris to stock Alexa. ADB root stays intact."
+            exit 0
+            ;;
+        *) echo "Unknown argument: $1"; exit 1 ;;
+    esac
+done
+
+# Check ADB
+if ! adb get-state >/dev/null 2>&1; then
+    echo "ERROR: No device found. Run 'adb devices' to check."
+    exit 1
+fi
+SERIAL=$(adb get-serialno 2>/dev/null)
+echo "--- Resetting Iris ($SERIAL) to stock..."
+
+# Stop techo5 services first so /rom is not busy
+echo "    Stopping techo5 services..."
+adb shell "killall -q echod 2>/dev/null; true"
+adb shell "for pid in \$(ps | grep watchdog.sh | grep -v grep | awk '{print \$1}'); do kill \$pid 2>/dev/null; done; true"
+adb shell "killall -q techo5-shairport-sync techo5-nqptp avahi-daemon nqptp dropbear 2>/dev/null; true"
+sleep 2
+
+# Remount /rom writable
+echo "    Remounting /rom read-write..."
+adb shell "mount -o remount,rw /rom"
+
+# Remove techo5 files from /rom
+echo "    Removing techo5 files from /rom..."
+adb shell "rm -f /rom/echod /rom/watchdog.sh /rom/etc/init.d/S99techo5"
+adb shell "rm -rf /rom/tuning"
+adb shell "rm -f /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
+adb shell "rm -f /rom/usr/sbin/avahi-daemon /rom/usr/sbin/dropbearmulti"
+adb shell "rm -rf /rom/usr/lib/airplay"
+adb shell "rm -f /rom/etc/avahi-dbus.conf"
+
+# Remount /rom read-only
+adb shell "mount -o remount,ro /rom"
+
+# Clear data overlay and techo5 state
+echo "    Clearing data overlay and techo5 state..."
+adb shell "rm -rf /data/overlay/upper/*"
+adb shell "rm -rf /data/misc/techo5"
+
+echo ""
+echo "=== Reset complete ==="
+echo "    All techo5 files removed. ADB root is still active."
+
+if [ "$REBOOT" -eq 1 ]; then
+    echo "    Rebooting — Alexa will start after boot."
+    adb reboot
+else
+    echo "    Reboot the device to start stock Alexa:"
+    echo "      adb reboot"
+fi

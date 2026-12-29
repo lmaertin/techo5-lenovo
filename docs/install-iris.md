@@ -95,14 +95,15 @@ To deploy a new echod build without redoing the full install:
 
 ## The way back
 
-TECHO5 only writes to `/rom` (overlayfs) and `/data`. To restore the stock Alexa firmware:
+To restore the stock Alexa firmware (ADB root stays intact):
 
-1. Connect over USB (ADB or USB burn mode)
-2. Clear the overlay: `adb shell rm -rf /data/overlay/upper/*`
-3. Remove the init script: `adb shell rm /rom/etc/init.d/S99techo5`
-4. Reboot — the stock Alexa services start again
+```bash
+cd tools/linux/iris
+./reset-iris.sh
+```
 
-For a full factory reset, re-flash the original firmware via Amlogic USB burn mode.
+This removes all techo5 files from `/rom`, clears the data overlay, and reboots.
+The stock Alexa services start again. You can re-run `install-iris.sh` any time.
 
 ## Troubleshooting
 

@@ -98,6 +98,7 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `build-inputs.sh` | Builds all AirPlay and SSH binaries from source into `inputs/iris/` |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
 | `deploy.sh` | Quick redeploy of echod + tuning (dev workflow) |
+| `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
 | `watchdog.sh` | Monitors echod and restarts it on crash or hang |
 | `overlay/etc/techo5/device.conf` | Board identity and boot configuration |
