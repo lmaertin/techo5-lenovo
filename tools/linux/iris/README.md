@@ -105,3 +105,9 @@ docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 
 This produces `airplay/bin/`, `airplay/lib/` and `ssh/bin/` from upstream sources. The built
 binaries are not checked in.
+
+## Known issues
+
+- Audio streaming (AirPlay, Music Assistant) occasionally has brief stutters, likely due to CPU
+  load from the stock kernel's background services. A watchdog restarts echod if playback hangs
+  completely.
