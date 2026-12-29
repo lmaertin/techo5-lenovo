@@ -108,6 +108,7 @@ binaries are not checked in.
 
 ## Known issues
 
-- Audio streaming (AirPlay, Music Assistant) occasionally has brief stutters, likely due to CPU
-  load from the stock kernel's background services. A watchdog restarts echod if playback hangs
+- Audio streaming (AirPlay, Music Assistant) occasionally has brief stutters due to CPU load from
+  the stock kernel's background services. A custom minimal kernel (as used on other techo5 devices)
+  would fix this but is not yet built for iris. A watchdog restarts echod if playback hangs
   completely.
