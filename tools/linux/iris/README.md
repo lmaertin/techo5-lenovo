@@ -84,27 +84,24 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `watchdog.sh` | Monitors echod and restarts it on crash or hang |
 | `overlay/etc/techo5/device.conf` | Board identity and boot configuration |
 | `speaker/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
-| `airplay/` | AirPlay binaries and libs (built by `build-inputs.sh`) |
-| `ssh/bin/` | Dropbear SSH (built by `build-inputs.sh`) |
-| `build-inputs.sh` | Builds all AirPlay and SSH binaries from source in Docker |
+| `airplay/` | AirPlay binaries and libs (shairport-sync, nqptp, avahi) |
+| `ssh/bin/dropbearmulti` | Dropbear 2024.86 multi-binary (armhf, key-auth only) |
+| `build-inputs.sh` | Rebuilds all AirPlay and SSH binaries from source in Docker |
 | `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
 
-## Building the support binaries
+## Rebuilding binaries from source
 
-The AirPlay stack (shairport-sync, nqptp, avahi-daemon, shared libraries) and Dropbear SSH are
-built from source inside an ARM Alpine container. No cross compiler needed — only Docker and QEMU
-binfmt:
+The pre-built binaries in `airplay/` and `ssh/` are checked in and ready to use. To rebuild
+them from upstream source (e.g. to update versions), run `build-inputs.sh` in a Docker
+environment with QEMU ARM binfmt:
 
 ```bash
 # One-time: register QEMU ARM binfmt
 docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 
-# Build everything
+# Rebuild everything
 ./build-inputs.sh
 ```
-
-This produces `airplay/bin/`, `airplay/lib/` and `ssh/bin/` from upstream sources. The built
-binaries are not checked in.
 
 ## Known issues
 

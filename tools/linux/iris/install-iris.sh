@@ -167,11 +167,6 @@ adb shell "mkdir -p /rom/tuning"
 adb push "$SCRIPT_DIR/speaker/EQ_100.cfg" /rom/tuning/EQ_100.cfg
 adb push "$SCRIPT_DIR/speaker/MBCL.cfg" /rom/tuning/MBCL.cfg
 
-echo "    Checking built binaries (run build-inputs.sh first)..."
-for f in ssh/bin/dropbearmulti airplay/bin/avahi-daemon airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp; do
-    [ -f "$SCRIPT_DIR/$f" ] || { echo "ERROR: $f not found — run build-inputs.sh first" >&2; exit 1; }
-done
-
 echo "    Pushing SSH (dropbear)..."
 adb push "$SCRIPT_DIR/ssh/bin/dropbearmulti" /rom/usr/sbin/dropbearmulti
 adb shell "chmod 755 /rom/usr/sbin/dropbearmulti"
