@@ -2,7 +2,7 @@
 # build-inputs-mac.sh — build Iris inputs on macOS using Docker (ARM native, no QEMU).
 #
 # On Apple Silicon the ARM container runs natively — much faster than QEMU on x86.
-# Libraries that don't depend on each other build in parallel.
+# Compilation runs in parallel; installs to the shared prefix run sequentially.
 #
 #   build-inputs-mac.sh [-i <inputs>]
 set -euo pipefail
@@ -43,7 +43,7 @@ RUN apk add --no-cache \
     linux-headers git curl \
     openssl-dev alsa-lib-dev dbus-dev expat-dev \
     glib-dev intltool gettext-dev xmltoman libcap-dev
-RUN mkdir -p /out/airplay/bin /out/airplay/lib /out/ssh/bin /build /deps
+RUN mkdir -p /out/airplay/bin /out/airplay/lib /out/ssh/bin /build
 DOCKERFILE
 
 say "starting parallel build..."
@@ -62,112 +62,117 @@ docker run --rm --platform linux/arm/v7 \
     "$IMAGE" /bin/sh -eux -c '
 JOBS=$(nproc)
 PREFIX=/usr/local
-export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-export LD_LIBRARY_PATH="$PREFIX/lib:${LD_LIBRARY_PATH:-}"
 export CFLAGS="-O2"
 
-cd /build
-
 # =====================================================================
-# WAVE 1: all independent libraries in parallel
+# WAVE 1: compile all independent libraries in parallel
 # =====================================================================
 
-build_libgpg_error() {
+compile_libgpg_error() {
     echo "=== [wave1] libgpg-error ==="
-    mkdir -p /build/w1-gpgerr && cd /build/w1-gpgerr
+    mkdir -p /build/gpgerr && cd /build/gpgerr
     curl -sL "https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-${LIBGPGERROR_VERSION}.tar.bz2" | tar xj
     cd "libgpg-error-${LIBGPGERROR_VERSION}"
     ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-doc --disable-tests
-    make -j$JOBS && make install
+    make -j$JOBS
 }
 
-build_libdaemon() {
+compile_libdaemon() {
     echo "=== [wave1] libdaemon ==="
-    mkdir -p /build/w1-daemon && cd /build/w1-daemon
+    mkdir -p /build/daemon && cd /build/daemon
     curl -sL "http://0pointer.de/lennart/projects/libdaemon/libdaemon-${LIBDAEMON_VERSION}.tar.gz" | tar xz
     cd "libdaemon-${LIBDAEMON_VERSION}"
     ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-lynx
-    make -j$JOBS && make install
+    make -j$JOBS
 }
 
-build_libpopt() {
+compile_libpopt() {
     echo "=== [wave1] libpopt ==="
-    mkdir -p /build/w1-popt && cd /build/w1-popt
+    mkdir -p /build/popt && cd /build/popt
     curl -sL "http://ftp.rpm.org/popt/releases/popt-1.x/popt-${LIBPOPT_VERSION}.tar.gz" | tar xz
     cd "popt-${LIBPOPT_VERSION}"
     ./configure --prefix=$PREFIX --disable-static --enable-shared
-    make -j$JOBS && make install
+    make -j$JOBS
 }
 
-build_libconfig() {
+compile_libconfig() {
     echo "=== [wave1] libconfig ==="
-    mkdir -p /build/w1-config && cd /build/w1-config
+    mkdir -p /build/config && cd /build/config
     curl -sL "https://hyperrealm.github.io/libconfig/dist/libconfig-${LIBCONFIG_VERSION}.tar.gz" | tar xz
     cd "libconfig-${LIBCONFIG_VERSION}"
     ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-cxx
-    make -j$JOBS && make install
+    make -j$JOBS
 }
 
-build_libsoxr() {
+compile_libsoxr() {
     echo "=== [wave1] libsoxr ==="
-    mkdir -p /build/w1-soxr && cd /build/w1-soxr
+    mkdir -p /build/soxr && cd /build/soxr
     curl -sL "https://sourceforge.net/projects/soxr/files/soxr-${LIBSOXR_VERSION}-Source.tar.xz/download" | tar xJ
     cd "soxr-${LIBSOXR_VERSION}-Source"
-    cmake -B build -DCMAKE_INSTALL_PREFIX=$PREFIX -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF -DWITH_OPENMP=OFF
-    cmake --build build -j$JOBS
-    cmake --install build
+    cmake -B b -DCMAKE_INSTALL_PREFIX=$PREFIX -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF -DWITH_OPENMP=OFF
+    cmake --build b -j$JOBS
 }
 
-build_nqptp() {
+compile_nqptp() {
     echo "=== [wave1] nqptp ==="
-    mkdir -p /build/w1-nqptp && cd /build/w1-nqptp
+    mkdir -p /build/nqptp && cd /build/nqptp
     git clone --depth 1 --branch "${NQPTP_VERSION}" https://github.com/mikebrady/nqptp.git
     cd nqptp
     autoreconf -fi
     ./configure --prefix=$PREFIX
     make -j$JOBS
-    cp nqptp /out/airplay/bin/techo5-nqptp
 }
 
-build_dropbear() {
+compile_dropbear() {
     echo "=== [wave1] dropbear ==="
-    mkdir -p /build/w1-dropbear && cd /build/w1-dropbear
+    mkdir -p /build/dropbear && cd /build/dropbear
     curl -sL "https://matt.ucc.asn.au/dropbear/releases/dropbear-${DROPBEAR_VERSION}.tar.bz2" | tar xj
     cd "dropbear-${DROPBEAR_VERSION}"
     ./configure --prefix=$PREFIX --disable-wtmp --disable-lastlog --disable-syslog
     sed -i "s/^#define DROPBEAR_SVR_PASSWORD_AUTH 1/#define DROPBEAR_SVR_PASSWORD_AUTH 0/" default_options.h 2>/dev/null || \
     sed -i "s/^#define ENABLE_SVR_PASSWORD_AUTH 1/#define ENABLE_SVR_PASSWORD_AUTH 0/" localoptions.h 2>/dev/null || true
     make -j$JOBS MULTI=1 PROGRAMS="dropbear dropbearkey dbclient scp"
-    cp dropbearmulti /out/ssh/bin/dropbearmulti
 }
 
-# Run wave 1: all independent builds in parallel
-build_libgpg_error &
-build_libdaemon &
-build_libpopt &
-build_libconfig &
-build_libsoxr &
-build_nqptp &
-build_dropbear &
+compile_libgpg_error &
+compile_libdaemon &
+compile_libpopt &
+compile_libconfig &
+compile_libsoxr &
+compile_nqptp &
+compile_dropbear &
 wait
-echo "=== wave 1 done ==="
+echo "=== wave 1 compile done ==="
+
+# Install sequentially (libtool installs to the same prefix must not race)
+echo "=== installing wave 1 ==="
+(cd /build/gpgerr/libgpg-error-${LIBGPGERROR_VERSION} && make install)
+(cd /build/daemon/libdaemon-${LIBDAEMON_VERSION} && make install)
+(cd /build/popt/popt-${LIBPOPT_VERSION} && make install)
+(cd /build/config/libconfig-${LIBCONFIG_VERSION} && make install)
+(cd /build/soxr/soxr-${LIBSOXR_VERSION}-Source && cmake --install b)
+cp /build/nqptp/nqptp/nqptp /out/airplay/bin/techo5-nqptp
+cp /build/dropbear/dropbear-${DROPBEAR_VERSION}/dropbearmulti /out/ssh/bin/dropbearmulti
+
+export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export LD_LIBRARY_PATH="$PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
 # =====================================================================
 # WAVE 2: libgcrypt (needs libgpg-error) + avahi (needs libdaemon)
 # =====================================================================
 
-build_libgcrypt() {
+compile_libgcrypt() {
     echo "=== [wave2] libgcrypt ==="
-    mkdir -p /build/w2-gcrypt && cd /build/w2-gcrypt
+    mkdir -p /build/gcrypt && cd /build/gcrypt
     curl -sL "https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-${LIBGCRYPT_VERSION}.tar.bz2" | tar xj
     cd "libgcrypt-${LIBGCRYPT_VERSION}"
     ./configure --prefix=$PREFIX --disable-static --enable-shared --disable-doc --with-libgpg-error-prefix=$PREFIX
-    make -j$JOBS && make install
+    make -j$JOBS
 }
 
-build_avahi() {
+compile_avahi() {
     echo "=== [wave2] avahi ==="
-    mkdir -p /build/w2-avahi && cd /build/w2-avahi
+    mkdir -p /build/avahi && cd /build/avahi
     curl -sL "https://github.com/avahi/avahi/releases/download/v${AVAHI_VERSION}/avahi-${AVAHI_VERSION}.tar.gz" | tar xz
     cd "avahi-${AVAHI_VERSION}"
     ./configure --prefix=$PREFIX \
@@ -183,20 +188,23 @@ build_avahi() {
         --with-xml=expat \
         --sysconfdir=/etc \
         --localstatedir=/var
-    make -j$JOBS && make install
+    make -j$JOBS
 }
 
-build_libgcrypt &
-build_avahi &
+compile_libgcrypt &
+compile_avahi &
 wait
-echo "=== wave 2 done ==="
+echo "=== wave 2 compile done ==="
+
+(cd /build/gcrypt/libgcrypt-${LIBGCRYPT_VERSION} && make install)
+(cd /build/avahi/avahi-${AVAHI_VERSION} && make install)
 
 # =====================================================================
-# WAVE 3: shairport-sync (needs avahi, libgcrypt, libsoxr, libconfig, libpopt)
+# WAVE 3: shairport-sync (needs everything above)
 # =====================================================================
 
 echo "=== [wave3] shairport-sync ==="
-mkdir -p /build/w3-shairport && cd /build/w3-shairport
+mkdir -p /build/shairport && cd /build/shairport
 git clone --depth 1 --branch "${SHAIRPORT_VERSION}" https://github.com/mikebrady/shairport-sync.git
 cd shairport-sync
 autoreconf -fi
@@ -207,7 +215,6 @@ autoreconf -fi
     PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
 make -j$JOBS
 cp shairport-sync /out/airplay/bin/techo5-shairport-sync
-echo "=== wave 3 done ==="
 
 # =====================================================================
 # Collect outputs
