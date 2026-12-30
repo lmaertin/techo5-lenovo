@@ -39,24 +39,45 @@ keep_alexa_off() {
             tonly_base tonly_ota MRMApp intercom tl_miniplayer ffsd-check.sh wifisvc >/dev/null; then
             kill_alexa
         fi
+        one_dhcp_client
         sleep 2
         i=$((i + 1))
     done
+}
+
+# The stock wifisvc and S41dhcpcd start dhcpcd, which the router gives another address than udhcpc. Whichever
+# came first decided at each boot which one the clock had, or it had both, and Home Assistant, which remembers
+# one, lost the clock. So only udhcpc is left, which echod uses too.
+one_dhcp_client() {
+    pidof dhcpcd >/dev/null || return 0
+    killall -q dhcpcd
+    # Its address stays behind (persistent in dhcpcd.conf), with the route: all of it goes, and udhcpc asks anew.
+    pid=$(pidof udhcpc) && kill $pid 2>/dev/null
+    sleep 1
+    ip -4 addr flush dev wlan0
+    [ -z "$pid" ] || start_udhcpc
+}
+
+# The pid file is where echod looks for the client.
+start_udhcpc() {
+    udhcpc -i wlan0 -b -R -t 10 -p /run/udhcpc.pid -s /usr/share/udhcpc/default.script >/dev/null 2>&1 &
 }
 
 setup_wifi() {
     if [ ! -d /run/wpa ]; then
         mkdir -p /run/wpa
     fi
-    if [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ]; then
+    # Even while the socket is not there yet: at boot this script can be faster than wpa_supplicant. Without the
+    # link echod takes the clock to be offline, and offers Wi-Fi setup over Bluetooth, the LEDs pulsing teal.
+    if [ ! -S /run/wpa/wlan0 ]; then
         ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0
     fi
-    # Stopping wifisvc leaves nobody to ask for an address. The pid file is where echod looks for the
-    # client. With no network saved, echod starts one itself once it has joined one.
+    # Stopping wifisvc leaves nobody to ask for an address. With no network saved, echod starts a client
+    # itself once it has joined one.
     if grep -q '^[[:space:]]*network=' /etc/wpa_supplicant.conf 2>/dev/null; then
-        if ! pidof udhcpc >/dev/null 2>&1 && ! pidof dhcpcd >/dev/null 2>&1; then
-            udhcpc -i wlan0 -b -R -t 10 -p /run/udhcpc.pid -s /usr/share/udhcpc/default.script \
-                >/dev/null 2>&1 &
+        one_dhcp_client
+        if ! pidof udhcpc >/dev/null 2>&1; then
+            start_udhcpc
         fi
     fi
 }
@@ -229,6 +250,10 @@ start() {
 stop() {
     echo "techo5: stopping watchdog..."
     for pid in $(ps | grep "watchdog.sh" | grep -v grep | awk '{print $1}'); do
+        kill $pid 2>/dev/null
+    done
+    # The helpers as well: they hold this script open, and /rom could not go back to read-only once it is replaced.
+    for pid in $(ps | grep -E "S99techo5 (keep-alexa-off|sync-ntp)" | grep -v grep | awk '{print $1}'); do
         kill $pid 2>/dev/null
     done
     echo "techo5: stopping echod..."
