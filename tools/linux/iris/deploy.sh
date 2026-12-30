@@ -1,18 +1,18 @@
 #!/bin/bash
 # Deploy echod + tuning to Iris (Lenovo Smart Clock Essential)
-# Usage: ./deploy.sh [path-to-echod-binary]
+# Usage: ./deploy.sh [path-to-echod-binary]   (default: inputs/iris/echod, from build-echod.sh)
 #
 # Remounts /rom read-write, pushes the binary and tuning files,
 # copies S99techo5, remounts read-only, and restarts echod.
 
 set -euo pipefail
 
-BINARY="${1:-echod-iris}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+BINARY="${1:-$SCRIPT_DIR/../../../inputs/iris/echod}"
 
 if [ ! -f "$BINARY" ]; then
     echo "Binary not found: $BINARY"
-    echo "Build first:  cd echod && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -tags 'dot,iris' -o ../echod-iris ./cmd/echod"
+    echo "Build first:  $SCRIPT_DIR/build-echod.sh"
     exit 1
 fi
 

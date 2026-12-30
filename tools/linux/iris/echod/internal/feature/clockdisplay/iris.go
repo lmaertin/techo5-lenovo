@@ -8,8 +8,17 @@ import (
 
 	"github.com/HuskerMinion/techo5/echod/internal/config"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/home"
+	"github.com/HuskerMinion/techo5/echod/internal/hardware/ambient"
 	"github.com/HuskerMinion/techo5/echod/internal/hardware/segclock"
 )
+
+// irisLux reads the STK3311 through hardware/ambient: the kernel's own reading of it is always 0.
+func irisLux() func() (float64, bool) {
+	return func() (float64, bool) {
+		lux, _, ok := ambient.Get().Current()
+		return lux, ok
+	}
+}
 
 // irisWeather fills the Iris-only Face fields from the current weather and time.
 func irisWeather(f *segclock.Face, now time.Time, clock24 bool) {

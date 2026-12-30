@@ -16,19 +16,12 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 2. **ADB** (`adb`) installed on your computer and the clock reachable over USB.
 
-3. To build the binaries from source: on Linux, **qemu-user-static** with binfmt for ARM, git and curl; on
-   macOS, **Docker Desktop** (or colima).
-
-4. **A built `echod` binary** for armhf. From a techo5 checkout:
-   ```bash
-   cd echod
-   CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -tags 'dot,iris' -ldflags="-s -w" -o ../echod-iris ./cmd/echod/
-   ```
-   Place the binary where the installer expects it, or pass its path.
+3. To build the binaries from source: on Linux, **qemu-user-static** with binfmt for ARM, git, curl and
+   Go (or Docker); on macOS, **Docker Desktop** (or colima).
 
 ## Building
 
-Build the AirPlay and SSH binaries first:
+Build echod and the AirPlay and SSH binaries first:
 
 ```bash
 cd tools/linux/iris
@@ -36,8 +29,8 @@ cd tools/linux/iris
 ./build-inputs-mac.sh    # on macOS
 ```
 
-This builds shairport-sync, nqptp, avahi and Dropbear from source inside Alpine armv7, as static
-binaries. Outputs land in `inputs/iris/`.
+This builds echod for the clock, and shairport-sync, nqptp, avahi and Dropbear inside Alpine armv7, all
+from source and static. Outputs land in `inputs/iris/`.
 
 ## Installing
 
@@ -91,7 +84,8 @@ After installation, the clock advertises itself over mDNS. In Home Assistant:
 To deploy a new echod build without redoing the full install:
 
 ```bash
-./deploy.sh /path/to/echod-iris
+./build-echod.sh
+./deploy.sh
 ```
 
 ## The way back

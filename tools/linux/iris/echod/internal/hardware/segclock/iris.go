@@ -34,11 +34,11 @@ var irisDigitCols = [Digits]byte{1, 2, 3, 4}
 
 // Auxiliary display columns on the IS31FL3279.
 const (
-	irisColHumid1 byte = 5  // humidity tens digit
-	irisColHumid2 byte = 6  // humidity units digit
-	irisColTemp1  byte = 7  // temperature tens digit
-	irisColTemp2  byte = 8  // temperature units digit
-	irisColDay    byte = 9  // weekday indicators (rows 0–6 = Mon–Sun)
+	irisColHumid1 byte = 5   // humidity tens digit
+	irisColHumid2 byte = 6   // humidity units digit
+	irisColTemp1  byte = 7   // temperature tens digit
+	irisColTemp2  byte = 8   // temperature units digit
+	irisColDay    byte = 9   // weekday indicators (rows 0–6 = Mon–Sun)
 	irisColWx     byte = 0xb // weather icons (rows 0–6)
 	irisColUnit   byte = 0xc // temperature unit segments
 )
@@ -60,8 +60,8 @@ var conditionToIcon = map[string]wxPair{
 	"clear-night":     {wxSunny, -1},
 	"partlycloudy":    {wxSunny, wxCloudy},
 	"cloudy":          {wxCloudy, -1},
-	"rainy":           {-1, -1},         // rain uses dedicated 0x0a register
-	"pouring":         {-1, wxWarn},     // rain + warn
+	"rainy":           {-1, -1},     // rain uses dedicated 0x0a register
+	"pouring":         {-1, wxWarn}, // rain + warn
 	"snowy":           {wxSnowy, -1},
 	"snowy-rainy":     {wxSnowy, wxCloudy},
 	"windy":           {wxWindy, -1},
@@ -69,7 +69,7 @@ var conditionToIcon = map[string]wxPair{
 	"fog":             {wxFog, -1},
 	"hail":            {wxSnowy, wxWarn},
 	"lightning":       {wxCloudy, -1},
-	"lightning-rainy": {-1, -1},         // rain + thunder
+	"lightning-rainy": {-1, -1}, // rain + thunder
 	"exceptional":     {wxWarn, -1},
 }
 
@@ -113,7 +113,7 @@ type irisClock struct {
 	// level is the current brightness, 0x00–0xff.
 	level byte
 	// shadow holds the last value written to each register so only changes hit the bus.
-	shadow [256]byte
+	shadow      [256]byte
 	shadowValid bool
 }
 

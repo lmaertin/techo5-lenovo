@@ -3,7 +3,6 @@
 package speaker
 
 import (
-	"math"
 	"os"
 	"strings"
 	"time"
@@ -52,21 +51,6 @@ var volumeCurves = map[Output][VolumeSteps + 1]float64{
 	},
 }
 
-const mute = -90
-
-func gainForStep(out Output, step int) float32 {
-	curve, ok := volumeCurves[out]
-	if !ok {
-		curve = volumeCurves[OutputSpeaker]
-	}
-	step = max(0, min(step, VolumeSteps))
-	db := curve[step]
-	if db <= mute {
-		return 0
-	}
-	return float32(math.Pow(10, db/20))
-}
-
 const (
 	period  = 1024
 	periods = 32
@@ -74,10 +58,13 @@ const (
 
 const DRAMHold = ""
 const startFull = false
+
 var softRef = false
 var openSequence []kctl
+
 const MediaService = "media"
 const AmpSwitch = ""
+
 var MuteSwitch = ""
 var idleGate *ampGate
 
@@ -92,12 +79,13 @@ const DriverTuning = false
 var tuningSet *asp.Set
 var firstCurves = map[string][VolumeSteps + 1]float64{}
 var builtinMusicRows = map[string][VolumeSteps + 1]int{}
+
 const HasJack = false
 const HasBoth = false
 const gainOnPath = false
 
 func withSpeakerGain(seq []kctl, out Output, db int) []kctl { return seq }
-func speakerGainControls(db int) []kctl { return nil }
+func speakerGainControls(db int) []kctl                     { return nil }
 
 const (
 	PlaybackDevice = 0

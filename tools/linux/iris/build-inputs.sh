@@ -1,19 +1,20 @@
 #!/bin/bash
-# build-inputs.sh — build Iris AirPlay + SSH binaries from source into inputs/iris/
+# build-inputs.sh — build echod and the Iris AirPlay + SSH binaries from source into inputs/iris/
 #
 # Produces (into inputs/iris/):
+#   echod                               TECHO5's program, for the Iris (build-echod.sh)
 #   airplay/bin/techo5-shairport-sync   shairport-sync with AirPlay 2, metadata
 #   airplay/bin/techo5-nqptp            nqptp (PTP for AirPlay 2)
 #   airplay/bin/avahi-daemon            mDNS/DNS-SD daemon
 #   ssh/bin/dropbearmulti               Dropbear (key-only, no password auth)
 #
-# All of them static. The recipe, with the versions, is build-inputs-alpine.sh, which build-inputs-mac.sh runs
-# too. Here it runs inside Alpine's armv7 base under qemu-user and a user namespace — same approach as
-# sparrow's build-inputs.sh. No Docker needed.
+# All of them static. The recipe of all but echod, with the versions, is build-inputs-alpine.sh, which
+# build-inputs-mac.sh runs too. Here it runs inside Alpine's armv7 base under qemu-user and a user namespace — same approach as
+# sparrow's build-inputs.sh.
 #
 # Requirements:
 #   qemu-user-static + binfmt for arm (once: sudo pacman -S qemu-user-static-binfmt)
-#   git, curl
+#   git, curl; go for echod (or Docker)
 #
 #   build-inputs.sh [-i <inputs>] [-w <workdir>]
 set -euo pipefail
@@ -49,6 +50,8 @@ if [ -z "$INNER" ]; then
 
     rm -rf "$WORK"
     mkdir -p "$WORK" "$INPUTS/iris"
+
+    bash "$HERE/build-echod.sh" -i "$INPUTS"
 
     # techo5's patches for shairport-sync and nqptp
     TREE=$(bash "$REPO/tools/techo5-tree.sh")

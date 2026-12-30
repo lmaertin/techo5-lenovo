@@ -45,7 +45,7 @@ while [ $# -gt 0 ]; do
             echo "  --name NAME        Device name for Home Assistant (default: asks)"
             echo "  --wifi SSID        WiFi network to configure"
             echo "  --wifi-pass PASS   WiFi password"
-            echo "  --binary PATH      Path to echod binary (default: build from techo5 repo)"
+            echo "  --binary PATH      Path to echod binary (default: inputs/iris/echod)"
             exit 0
             ;;
         *)  echo "Unknown argument: $1"; exit 1 ;;
@@ -114,23 +114,8 @@ if [ -n "$ECHOD_BINARY" ]; then
         exit 1
     fi
 else
-    TECHO5_DIR=""
-    for d in "$REPO_DIR/../techo5" "$HOME/techo5" /home/*/techo5; do
-        if [ -f "$d/echod/cmd/echod/main.go" ]; then
-            TECHO5_DIR="$d"
-            break
-        fi
-    done
-    if [ -n "$TECHO5_DIR" ]; then
-        echo "--- Building echod from $TECHO5_DIR..."
-        ECHOD_BINARY="/tmp/echod-iris"
-        (cd "$TECHO5_DIR/echod" && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -tags 'dot,iris' -o "$ECHOD_BINARY" ./cmd/echod)
-        echo "    Built: $(du -h "$ECHOD_BINARY" | cut -f1)"
-    else
-        echo "ERROR: No echod binary and techo5 repo not found."
-        echo "       Build manually or pass --binary PATH."
-        exit 1
-    fi
+    ECHOD_BINARY="$INPUTS/echod"
+    [ -f "$ECHOD_BINARY" ] || bash "$SCRIPT_DIR/build-echod.sh"
 fi
 
 # --- Stop Alexa ---

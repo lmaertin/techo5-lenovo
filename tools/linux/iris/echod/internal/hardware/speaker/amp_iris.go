@@ -20,12 +20,12 @@ const (
 	irisAmpBus  = 0
 	irisAmpAddr = 0x2d
 
-	ampPage      = 0x00
-	ampBook      = 0x7f
-	ampCtrl1     = 0x02
-	ampCtrl2     = 0x03
-	ampMute      = 0x06
-	ampDigVol    = 0x4c
+	ampPage       = 0x00
+	ampBook       = 0x7f
+	ampCtrl1      = 0x02
+	ampCtrl2      = 0x03
+	ampMute       = 0x06
+	ampDigVol     = 0x4c
 	ampPowerState = 0x68
 
 	ampStateMask = 0x03
@@ -51,7 +51,7 @@ var stockInitRegs = [][2]uint8{
 	{ampCtrl1, 0x45}, // device control 1 — enables the analog path
 	{0x14, 0x11},     // SAP config: I2S, 32-bit — must match TDM bclk_lrclk_ratio(64)
 	{0x37, 0x09},
-	{0x39, 0x26},     // matches kernel driver (stock firmware used 0x08)
+	{0x39, 0x26}, // matches kernel driver (stock firmware used 0x08)
 	{0x60, 0x01},
 	{0x61, 0x0b},
 	{0x66, 0x87},
@@ -206,4 +206,3 @@ func irisAmpInit() error {
 		time.Sleep(ampPoll)
 	}
 }
-

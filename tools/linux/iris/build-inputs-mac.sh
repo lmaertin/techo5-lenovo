@@ -1,8 +1,9 @@
 #!/bin/bash
-# build-inputs-mac.sh — build the Iris AirPlay + SSH binaries on macOS, into inputs/iris/.
+# build-inputs-mac.sh — build echod and the AirPlay + SSH binaries for the Iris on macOS, into inputs/iris/.
 #
-# The same as build-inputs.sh on Linux, with Docker in place of a chroot: both run build-inputs-alpine.sh, in
-# Alpine armv7. Docker Desktop brings the ARM emulation (Apple Silicon has no 32-bit ARM either).
+# The same as build-inputs.sh on Linux, with Docker in place of a chroot: both run build-echod.sh, and
+# build-inputs-alpine.sh in Alpine armv7. Docker Desktop brings the ARM emulation (Apple Silicon has no
+# 32-bit ARM either).
 #
 # Requirements: Docker (Docker Desktop or colima), running; git
 #
@@ -32,6 +33,8 @@ mkdir -p "$INPUTS/iris"
 INPUTS=$(cd "$INPUTS" && pwd)
 TREE=$(bash "$REPO/tools/techo5-tree.sh")
 
+bash "$HERE/build-echod.sh" -i "$INPUTS"
+
 say "building Docker image (alpine armv7, cached after first run)..."
 docker build --platform "$PLATFORM" -t "$IMAGE" \
     --build-arg PACKAGES="$(sh "$HERE/build-inputs-alpine.sh" packages)" - << 'DOCKERFILE'
@@ -40,7 +43,7 @@ ARG PACKAGES
 RUN apk add --no-cache $PACKAGES
 DOCKERFILE
 
-say "building (several minutes)..."
+say "building the AirPlay + SSH binaries (several minutes)..."
 # --init, so Ctrl-C reaches the build.
 docker run --rm --init --platform "$PLATFORM" \
     -v "$HERE/build-inputs-alpine.sh:/recipe.sh:ro" \

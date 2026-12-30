@@ -20,14 +20,14 @@ const irisMuteLEDGPIO = "500"
 // HIGH = LED on (muted), LOW = LED off (unmuted).
 type irisMute struct{}
 
-func (irisMute) Get() (bool, error)           { return softwareCut.Load(), nil }
-func (irisMute) Set(muted bool) error         { softwareCut.Store(muted); irisMuteLEDSet(muted); return nil }
-func (m irisMute) Toggle() (bool, error)      { was, _ := m.Get(); return was, nil }
-func (irisMute) HardwareActs(bool) bool       { return true }
-func (irisMute) OnMove(func()) bool            { return true }
-func (irisMute) heldByTheDaemon()             {}
-func (irisMute) Lag() time.Duration           { return 0 }
-func (irisMute) Persisted() bool              { return false }
+func (irisMute) Get() (bool, error)      { return softwareCut.Load(), nil }
+func (irisMute) Set(muted bool) error    { softwareCut.Store(muted); irisMuteLEDSet(muted); return nil }
+func (m irisMute) Toggle() (bool, error) { was, _ := m.Get(); return was, nil }
+func (irisMute) HardwareActs(bool) bool  { return true }
+func (irisMute) OnMove(func()) bool      { return true }
+func (irisMute) heldByTheDaemon()        {}
+func (irisMute) Lag() time.Duration      { return 0 }
+func (irisMute) Persisted() bool         { return false }
 
 func platformMute() (Mute, error) {
 	initIrisMuteLED()

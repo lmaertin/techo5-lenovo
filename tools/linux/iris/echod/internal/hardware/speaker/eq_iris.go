@@ -131,15 +131,15 @@ func gainBiquad(dbGain float64) irisBiquadCoeffs {
 // irisSWBiquads: software EQ matching the stock 1024-tap FIR (EQ_100.cfg).
 // Designed to match the original frequency response within ~1.5 dB.
 var irisSWBiquads = []irisBiquadCoeffs{
-	gainBiquad(-10),                    // pre-scale
-	lowShelfEQ(48000, 200, -2.0, 0.7),  // bass rolloff
-	peakingEQ(48000, 300, -2.5, 2.0),   // low-mid cut
-	peakingEQ(48000, 450, 2.5, 1.5),    // warmth
-	peakingEQ(48000, 1800, -2.0, 2.5),  // upper-mid dip
-	peakingEQ(48000, 2000, -15.5, 8.0), // speaker resonance notch
-	peakingEQ(48000, 2800, 4.0, 1.2),   // presence
-	peakingEQ(48000, 4200, -2.0, 1.2),  // upper presence dip
-	peakingEQ(48000, 5800, -5.5, 1.5),  // treble cut
-	peakingEQ(48000, 6200, -3.5, 3.0),  // treble notch
+	gainBiquad(-10),                      // pre-scale
+	lowShelfEQ(48000, 200, -2.0, 0.7),    // bass rolloff
+	peakingEQ(48000, 300, -2.5, 2.0),     // low-mid cut
+	peakingEQ(48000, 450, 2.5, 1.5),      // warmth
+	peakingEQ(48000, 1800, -2.0, 2.5),    // upper-mid dip
+	peakingEQ(48000, 2000, -15.5, 8.0),   // speaker resonance notch
+	peakingEQ(48000, 2800, 4.0, 1.2),     // presence
+	peakingEQ(48000, 4200, -2.0, 1.2),    // upper presence dip
+	peakingEQ(48000, 5800, -5.5, 1.5),    // treble cut
+	peakingEQ(48000, 6200, -3.5, 3.0),    // treble notch
 	highShelfEQ(48000, 10000, -2.0, 0.7), // HF rolloff
 }

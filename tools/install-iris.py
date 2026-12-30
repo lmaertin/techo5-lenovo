@@ -104,7 +104,7 @@ def main():
     ap.add_argument('--for-someone-else', action='store_true',
                     help='no Wi-Fi, name or key; the device starts its own setup')
     ap.add_argument('--let-home-assistant-add', action='store_true', help=LET_ADD_HELP)
-    ap.add_argument('--echod', help='an echod binary you built (default: from the techo5 checkout)')
+    ap.add_argument('--echod', help='an echod binary you built (default: inputs/iris/echod)')
     ap.add_argument('--dry-run', action='store_true', help='check everything, push nothing')
     ap.add_argument('--force', action='store_true', help='skip the board check')
     ap.add_argument('--serial', help='adb serial, when several devices are connected')
@@ -142,30 +142,13 @@ def main():
         if not os.path.isfile(echod):
             fail('echod binary not found: %s' % echod)
     else:
-        techo5_tree = None
-        try:
-            r = subprocess.run(['bash', os.path.join(HERE, 'techo5-tree.sh')],
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            if r.returncode == 0:
-                techo5_tree = r.stdout.decode().strip()
-        except FileNotFoundError:
-            pass
-        if techo5_tree:
-            echod_src = os.path.join(techo5_tree, 'echod', 'cmd', 'echod', 'main.go')
-            if os.path.isfile(echod_src):
-                note('building echod from %s' % techo5_tree)
-                echod = os.path.join(a.inputs, BOARD, 'echod')
-                os.makedirs(os.path.dirname(echod), exist_ok=True)
-                r = subprocess.run(
-                    ['go', 'build', '-tags', 'dot,iris', '-o', echod, './cmd/echod'],
-                    cwd=os.path.join(techo5_tree, 'echod'),
-                    env=dict(os.environ, CGO_ENABLED='0', GOOS='linux', GOARCH='arm', GOARM='7'),
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                if r.returncode != 0:
-                    fail('building echod failed:\n   %s' % r.stderr.decode('utf-8', 'replace').strip()[-500:])
-                note('echod built (%d KiB)' % (os.path.getsize(echod) // 1024))
-        if not echod:
-            fail('no echod binary: build one (go build in techo5/echod) and pass --echod, or set TECHO5_TREE')
+        echod = os.path.join(inputs, 'echod')
+        if not os.path.isfile(echod):
+            note('building echod (tools/linux/iris/build-echod.sh)')
+            r = subprocess.run(['bash', os.path.join(BOARD_DIR, 'build-echod.sh'), '-i', a.inputs])
+            if r.returncode != 0:
+                fail('building echod failed: see above, or pass --echod with one you built')
+        note('echod: %s (%d KiB)' % (echod, os.path.getsize(echod) // 1024))
 
     # --------------------------------------------------------------------- 2. name
     step('name and settings')

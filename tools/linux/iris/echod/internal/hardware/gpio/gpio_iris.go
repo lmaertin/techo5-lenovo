@@ -13,8 +13,8 @@ var errNoHardware = errors.New("no hardware mute GPIO on this device")
 // Mute controls the hardware microphone cut.
 type Mute struct{}
 
-func (m *Mute) Set(muted bool) error        { return errNoHardware }
-func (m *Mute) Get() (bool, error)           { return false, errNoHardware }
+func (m *Mute) Set(muted bool) error          { return errNoHardware }
+func (m *Mute) Get() (bool, error)            { return false, errNoHardware }
 func (m *Mute) Toggle() (muted bool, _ error) { return false, errNoHardware }
 
 // MuteLED is the mute indicator LED.

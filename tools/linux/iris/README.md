@@ -54,15 +54,16 @@ TECHO5's init script (`S99techo5`) runs last:
 
 ## Building
 
-Build the AirPlay and SSH binaries first (outputs to `inputs/iris/`):
+Build echod and the AirPlay and SSH binaries first (outputs to `inputs/iris/`):
 
 ```bash
 cd tools/linux/iris
-./build-inputs.sh        # Linux: needs qemu-user-static with binfmt for arm, git and curl
+./build-inputs.sh        # Linux: needs qemu-user-static with binfmt for arm, git, curl and Go (or Docker)
 ./build-inputs-mac.sh    # macOS: needs Docker Desktop (or colima), running
 ```
 
-Both run the same recipe, `build-inputs-alpine.sh`, inside Alpine armv7: shairport-sync, nqptp, avahi and
+For all but echod, both run the same recipe, `build-inputs-alpine.sh`, inside Alpine armv7:
+shairport-sync, nqptp, avahi and
 Dropbear from source, linked statically, since the clock's own system is glibc and Alpine is musl. The
 versions of shairport-sync and nqptp, and the patches for them, are the ones techo5 uses.
 
@@ -81,11 +82,16 @@ Home Assistant as an ESPHome device using the printed key.
 
 ## Building echod
 
-From the techo5 `echod/` module directory:
+`build-inputs.sh` and `build-inputs-mac.sh` build it too. On its own, into `inputs/iris/echod`:
 
 ```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -tags 'dot,iris' -ldflags="-s -w" -o echod-iris ./cmd/echod/
+./build-echod.sh
 ```
+
+techo5's releases do not know the Iris: `go build -tags dot,iris` on one gives the Echo Dot's program. The
+script takes the release [TECHO5_VERSION](../../../TECHO5_VERSION) names, adds the files in `echod/`, and
+applies `echod-shared.patch`, which attaches them to techo5's own files. When `TECHO5_VERSION` moves on and
+the patch no longer fits, the script says so and stops. It needs Go, or else Docker.
 
 The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 
@@ -93,9 +99,10 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 
 | Path | What |
 | --- | --- |
-| `build-inputs.sh` | Builds all AirPlay and SSH binaries from source into `inputs/iris/` (Linux) |
+| `build-inputs.sh` | Builds echod and all AirPlay and SSH binaries from source into `inputs/iris/` (Linux) |
 | `build-inputs-mac.sh` | The same on macOS, with Docker |
-| `build-inputs-alpine.sh` | The recipe both of them run, with the versions |
+| `build-inputs-alpine.sh` | The recipe both of them run for all but echod, with the versions |
+| `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod` |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
 | `deploy.sh` | Quick redeploy of echod + tuning (dev workflow) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
@@ -105,6 +112,7 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `overlay/etc/avahi-dbus.conf` | D-Bus policy for avahi-daemon |
 | `overlay/tuning/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
 | `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
+| `echod-shared.patch` | Where they attach to techo5's own files |
 
 ## Known issues
 
