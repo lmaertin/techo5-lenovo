@@ -102,7 +102,8 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `build-inputs.sh` | Builds echod and all AirPlay and SSH binaries from source into `inputs/iris/` (Linux) |
 | `build-inputs-mac.sh` | The same on macOS, with Docker |
 | `build-inputs-alpine.sh` | The recipe both of them run for all but echod, with the versions |
-| `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod` |
+| `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod`, and fetches the wake word models |
+| `fetch-models.py` | Fetches the wake word models techo5 names into `inputs/iris/models/` (run by `build-echod.sh`) |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
 | `deploy.sh` | Quick redeploy of echod + tuning (dev workflow) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |

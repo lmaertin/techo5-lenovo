@@ -13,7 +13,7 @@
 #   2. Generates a device name and HA key (or uses existing ones)
 #   3. Stops Alexa services
 #   4. Sets up WiFi (wpa_supplicant symlink for echod/Improv)
-#   5. Pushes echod, tuning, and init script to /rom
+#   5. Pushes echod, wake word models, tuning, and init script to /rom
 #   6. Starts echod
 #
 # Usage:
@@ -71,7 +71,7 @@ done
 echo "--- Checking build inputs..."
 MISSING=""
 for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/avahi-daemon \
-         ssh/bin/dropbearmulti; do
+         ssh/bin/dropbearmulti models/alexa.tflite; do
     [ -f "$INPUTS/$f" ] || MISSING="$MISSING  $f"
 done
 if [ -n "$MISSING" ]; then
@@ -200,6 +200,13 @@ echo "    Pushing tuning files..."
 adb shell "mkdir -p /rom/tuning"
 adb push "$SCRIPT_DIR/overlay/tuning/EQ_100.cfg" /rom/tuning/EQ_100.cfg
 adb push "$SCRIPT_DIR/overlay/tuning/MBCL.cfg" /rom/tuning/MBCL.cfg
+
+echo "    Pushing wake word models..."
+adb shell "mkdir -p /rom/usr/share/techo5/models"
+for f in "$INPUTS"/models/*; do
+    adb push "$f" "/rom/usr/share/techo5/models/$(basename "$f")"
+done
+adb shell "chmod 644 /rom/usr/share/techo5/models/*"
 
 echo "    Pushing SSH (dropbear)..."
 adb push "$INPUTS/ssh/bin/dropbearmulti" /rom/usr/sbin/dropbearmulti

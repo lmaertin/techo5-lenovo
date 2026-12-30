@@ -107,6 +107,21 @@ setup_airplay() {
     fi
 }
 
+# The wake word models that were installed with echod, any this clock does not have yet. Nothing there is
+# replaced, and a word the owner removed or replaced on the setup page (<id>.removed) stays gone.
+setup_models() {
+    dst=/data/misc/echolocal/models
+    mkdir -p "$dst"
+    for f in /rom/usr/share/techo5/models/*; do
+        [ -f "$f" ] || continue
+        base=${f##*/}
+        [ -e "$dst/$base" ] && continue
+        [ -e "$dst/${base%.*}.removed" ] && continue
+        # In one step, so that a full /data or a power cut leaves no half model behind.
+        cp "$f" "$dst/.$base.new" && mv "$dst/.$base.new" "$dst/$base" || rm -f "$dst/.$base.new"
+    done
+}
+
 sync_ntp() {
     NTPSERVERS=""
     [ -r /etc/default/ntpd ] && . /etc/default/ntpd
@@ -150,6 +165,9 @@ start() {
 
     echo "techo5: setting up AirPlay..."
     setup_airplay
+
+    echo "techo5: setting up wake words..."
+    setup_models
 
     echo "techo5: starting echod..."
     start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run

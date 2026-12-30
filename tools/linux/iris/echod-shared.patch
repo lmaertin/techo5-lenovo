@@ -196,6 +196,26 @@ index 53ffcc4d..d0506526 100644
  			ring.Accept()
  			m.keep()
  			return
+diff --git a/echod/internal/feature/sendspin/session.go b/echod/internal/feature/sendspin/session.go
+index 4b95c85a..54d15893 100644
+--- a/echod/internal/feature/sendspin/session.go
++++ b/echod/internal/feature/sendspin/session.go
+@@ -801,9 +801,13 @@ func (s *session) stateFor(available bool, step int) clientState {
+ // latency (Player.Latency, at most a full ring: 64 ms on a Show 5 or a Spot, about 85 on a Dot) and a decoder
+ // starting from cold sit well inside the lead, and the buffer is Wi-Fi jitter with room to spare. The
+ // room can hold 30 s (bufferSeconds), so these are floors, not caps.
++//
++// A board with a longer ring (the Iris: 683 ms) asks for that much more. With 300 ms every stream there began
++// 400 ms late, and caught up in some 25 audible skips over its first seconds.
+ const (
+-	requiredLeadTimeMs = 300
+-	minBufferMs        = 200
++	ringMs             = int(speaker.DefaultLatency / time.Millisecond)
++	requiredLeadTimeMs = max(300, ringMs+170)
++	minBufferMs        = max(200, ringMs+70)
+ )
+ 
+ // clientState and playerState are the library's ClientStateMessage and PlayerState without its
 diff --git a/echod/internal/hardware/ambient/ambient.go b/echod/internal/hardware/ambient/ambient.go
 index 5f429385..27ee619a 100644
 --- a/echod/internal/hardware/ambient/ambient.go
@@ -424,10 +444,10 @@ index e7248186..dc4a1ab1 100644
  package privacy
  
 diff --git a/echod/internal/hardware/segclock/segclock.go b/echod/internal/hardware/segclock/segclock.go
-index 045bbd61..4be0e7e4 100644
+index 045bbd61..34bd1dba 100644
 --- a/echod/internal/hardware/segclock/segclock.go
 +++ b/echod/internal/hardware/segclock/segclock.go
-@@ -117,6 +117,20 @@ type Face struct {
+@@ -117,6 +117,23 @@ type Face struct {
  	// Timer and Alarm are the two dots.
  	Timer, Alarm bool
  
@@ -435,7 +455,8 @@ index 045bbd61..4be0e7e4 100644
 +	// strings of digits; Weekday is 0–6 (Sunday–Saturday), -1 for none; WeatherIcon indexes into
 +	// the IS31FL3279 weather column's rows, -1 for none; PM is 0 for AM, 1 for PM, -1 for off
 +	// (24-hour mode); Thunder lights the thunderstorm icon (0x1a); Rain lights
-+	// the rain icon (0x0a); Celsius selects °C vs °F.
++	// the rain icon (0x0a); Celsius selects °C vs °F; Negative and Hundred are the minus sign and the 1
++	// before the temperature.
 +	Temperature  string
 +	Humidity     string
 +	Weekday      int
@@ -445,10 +466,12 @@ index 045bbd61..4be0e7e4 100644
 +	Thunder      bool
 +	Rain         bool
 +	Celsius      bool
++	Negative     bool
++	Hundred      bool
  	// Message is words shown in place of Text and the colon, and Shift how far a long one has scrolled.
  	// Only the dot matrix shows them (message.go).
  	Message string
-@@ -168,11 +182,22 @@ func Check(text string) error {
+@@ -168,11 +185,22 @@ func Check(text string) error {
  	return nil
  }
  
@@ -471,7 +494,7 @@ index 045bbd61..4be0e7e4 100644
  	mu sync.Mutex
  	// last is what was written, so a frame identical to it is skipped: the readout holds a frame with
  	// nothing driving it, and a clock redrawn every second would otherwise be an I2C write every second.
-@@ -205,6 +230,9 @@ func (c *Clock) Path() string { return c.path }
+@@ -205,6 +233,9 @@ func (c *Clock) Path() string { return c.path }
  
  // Show writes f, unless it is what the readout already shows.
  func (c *Clock) Show(f Frame) error {
@@ -481,7 +504,7 @@ index 045bbd61..4be0e7e4 100644
  	if c.matrix != nil {
  		return errors.New("segclock: the dot matrix takes a face, not a frame of the four-digit readout")
  	}
-@@ -236,6 +264,9 @@ func drive(level byte) (segments, module byte) {
+@@ -236,6 +267,9 @@ func drive(level byte) (segments, module byte) {
  // ShowFace shows f with its lit LEDs at level: 0 dark, 1 very dim, 255 the driver's full scale. A readout
  // with no module brightness is dimmed by the frame alone.
  func (c *Clock) ShowFace(f Face, level byte) error {
@@ -491,7 +514,7 @@ index 045bbd61..4be0e7e4 100644
  	if c.matrix != nil {
  		c.mu.Lock()
  		defer c.mu.Unlock()
-@@ -294,6 +325,9 @@ func (c *Clock) showLocked(f Frame) error {
+@@ -294,6 +328,9 @@ func (c *Clock) showLocked(f Frame) error {
  // Off darkens the whole readout and restores full module brightness if this clock controlled it.
  // The next daemon, including one that uses only frame values, can start with the driver's full scale.
  func (c *Clock) Off() error {
@@ -501,7 +524,7 @@ index 045bbd61..4be0e7e4 100644
  	c.mu.Lock()
  	defer c.mu.Unlock()
  	if c.matrix != nil {
-@@ -310,6 +344,9 @@ func (c *Clock) Off() error {
+@@ -310,6 +347,9 @@ func (c *Clock) Off() error {
  
  // Find is the readout this device has, nil on a device with none this package drives.
  func Find() *Clock {

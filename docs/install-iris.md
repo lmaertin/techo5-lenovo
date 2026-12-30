@@ -52,6 +52,7 @@ The installer:
 1. Stops the stock Alexa services and Lenovo daemons
 2. Mounts `/rom` read-write and deploys:
    - `echod` to `/rom/echod`
+   - Wake word models to `/rom/usr/share/techo5/models/` (copied to `/data` when echod starts)
    - Speaker tuning files to `/rom/tuning/`
    - AirPlay binaries (shairport-sync, nqptp, avahi) to `/rom/` and `/usr/local/`
    - Dropbear SSH binary to `/rom/usr/sbin/`
@@ -68,6 +69,20 @@ After installation, the clock advertises itself over mDNS. In Home Assistant:
 1. Go to **Settings → Devices & Services → ESPHome**
 2. The clock should appear as a discovered device
 3. Enter the encryption key printed by the installer (also in `backups/<serial>/home-assistant.key`)
+
+### Weather
+
+The clock shows the weather of `weather.forecast_home`, Home Assistant's own forecast. If yours has another
+name (look for `weather.` under **Developer Tools → States**), tell the clock once, under **Developer Tools →
+Actions**; it remembers it:
+
+```yaml
+action: esphome.<clock>_home_weather
+data:
+  entity: weather.your_entity
+```
+
+°C or °F is as Home Assistant has it, unless the clock's **Temperature unit** is set.
 
 ## What you get
 

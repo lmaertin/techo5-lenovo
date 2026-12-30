@@ -48,6 +48,7 @@ INPUTS_NEEDED = (
     'airplay/bin/techo5-nqptp',
     'airplay/bin/avahi-daemon',
     'ssh/bin/dropbearmulti',
+    'models/alexa.tflite',
 )
 
 OVERLAY_FILES = {
@@ -88,10 +89,11 @@ def adb_push(local, remote, exe='adb', serial=None, dry=False):
 
 
 def check_device(serial, exe):
-    model = adb_shell('getprop ro.product.model', exe=exe, serial=serial, check=False)
-    board = adb_shell('getprop ro.product.board', exe=exe, serial=serial, check=False)
-    if 'axg' not in board.lower() and 'iris' not in model.lower() and 'cd-4n342y' not in model.lower():
-        note('model: %s, board: %s' % (model, board))
+    # Not getprop: the clock runs Buildroot, not Android.
+    board = adb_shell('cat /proc/device-tree/amlogic-dt-id 2>/dev/null', exe=exe, serial=serial, check=False)
+    board = board.replace('\0', '').strip()
+    if not board.startswith('axg_s420'):
+        note('board: %s' % (board or 'unknown'))
         note('this does not look like a Lenovo Smart Clock Essential (iris)')
         fail('expected an Amlogic AXG board (iris). Pass --force to override')
 
@@ -225,6 +227,15 @@ def main():
 
     if not dry:
         adb_shell('mkdir -p /rom/usr/sbin /rom/usr/local/bin /rom/usr/lib/airplay', exe=exe, serial=serial)
+
+    if not dry:
+        adb_shell('mkdir -p /rom/usr/share/techo5/models', exe=exe, serial=serial)
+    models = os.path.join(inputs, 'models')
+    for name in sorted(os.listdir(models)):
+        adb_push(os.path.join(models, name), '/rom/usr/share/techo5/models/%s' % name,
+                 exe=exe, serial=serial, dry=dry)
+    if not dry:
+        adb_shell('chmod 644 /rom/usr/share/techo5/models/*', exe=exe, serial=serial)
 
     adb_push(os.path.join(inputs, 'ssh/bin/dropbearmulti'), '/rom/usr/sbin/dropbearmulti',
              exe=exe, serial=serial, dry=dry)

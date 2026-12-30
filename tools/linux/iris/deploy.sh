@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploy echod + tuning to Iris (Lenovo Smart Clock Essential)
+# Deploy echod, wake word models and tuning to Iris (Lenovo Smart Clock Essential)
 # Usage: ./deploy.sh [path-to-echod-binary]   (default: inputs/iris/echod, from build-echod.sh)
 #
 # Remounts /rom read-write, pushes the binary and tuning files,
@@ -8,11 +8,17 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-BINARY="${1:-$SCRIPT_DIR/../../../inputs/iris/echod}"
+INPUTS="$SCRIPT_DIR/../../../inputs/iris"
+BINARY="${1:-$INPUTS/echod}"
 
 if [ ! -f "$BINARY" ]; then
     echo "Binary not found: $BINARY"
     echo "Build first:  $SCRIPT_DIR/build-echod.sh"
+    exit 1
+fi
+if [ ! -f "$INPUTS/models/alexa.tflite" ]; then
+    echo "Wake word models not found: $INPUTS/models"
+    echo "Fetch them first:  $SCRIPT_DIR/build-echod.sh"
     exit 1
 fi
 
@@ -32,6 +38,13 @@ echo "--- Pushing tuning files"
 adb shell "mkdir -p /rom/tuning"
 adb push "$SCRIPT_DIR/overlay/tuning/EQ_100.cfg" /rom/tuning/EQ_100.cfg
 adb push "$SCRIPT_DIR/overlay/tuning/MBCL.cfg" /rom/tuning/MBCL.cfg
+
+echo "--- Pushing wake word models"
+adb shell "mkdir -p /rom/usr/share/techo5/models"
+for f in "$INPUTS"/models/*; do
+    adb push "$f" "/rom/usr/share/techo5/models/$(basename "$f")"
+done
+adb shell "chmod 644 /rom/usr/share/techo5/models/*"
 
 echo "--- Pushing init script"
 adb push "$SCRIPT_DIR/S99techo5" /rom/etc/init.d/S99techo5

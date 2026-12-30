@@ -1,5 +1,6 @@
 #!/bin/bash
-# build-echod.sh — build echod, TECHO5's program, for the Iris, into inputs/iris/echod.
+# build-echod.sh — build echod, TECHO5's program, for the Iris, into inputs/iris/echod, and fetch the wake
+# word models it listens with into inputs/iris/models (fetch-models.py).
 #
 # techo5's release (TECHO5_VERSION) does not know the Iris yet: building it with the tag iris alone gives the
 # Echo Dot's program, without a word. So its source is copied to build/iris-echod/, and there gets
@@ -7,7 +8,7 @@
 #   echod-shared.patch    where they attach to techo5's files, and the build tags that leave the Dot's out
 # A techo5 that has them (TECHO5_TREE, or a later release) is built as it is.
 #
-# build-inputs.sh and build-inputs-mac.sh run this. Requirements: git; go, or else Docker.
+# build-inputs.sh and build-inputs-mac.sh run this. Requirements: git; python3; go, or else Docker.
 #
 #   build-echod.sh [-i <inputs>]
 set -euo pipefail
@@ -27,6 +28,7 @@ done
 say() { echo "build-echod: $*"; }
 die() { echo "build-echod: $*" >&2; exit 1; }
 
+command -v python3 >/dev/null || die "needs python3"
 command -v go >/dev/null || docker info >/dev/null 2>&1 || die "needs go, or Docker running"
 
 mkdir -p "$INPUTS/iris"
@@ -34,6 +36,8 @@ INPUTS=$(cd "$INPUTS" && pwd)
 TREE=$(bash "$REPO/tools/techo5-tree.sh")
 VERSION=$(git -C "$TREE" describe --tags --always --match 'v*' 2>/dev/null || echo dev)
 COMMIT=$(git -C "$TREE" rev-parse --short HEAD 2>/dev/null || echo unknown)
+
+python3 "$HERE/fetch-models.py" --tree "$TREE" --out "$INPUTS/iris/models"
 
 B=$REPO/build/iris-echod
 rm -rf "$B/src"

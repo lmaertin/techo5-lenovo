@@ -3,6 +3,7 @@
 #
 # Produces (into inputs/iris/):
 #   echod                               TECHO5's program, for the Iris (build-echod.sh)
+#   models/                             the wake words it can listen for (fetch-models.py)
 #   airplay/bin/techo5-shairport-sync   shairport-sync with AirPlay 2, metadata
 #   airplay/bin/techo5-nqptp            nqptp (PTP for AirPlay 2)
 #   airplay/bin/avahi-daemon            mDNS/DNS-SD daemon

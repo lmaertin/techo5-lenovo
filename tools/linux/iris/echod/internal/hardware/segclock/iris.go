@@ -57,7 +57,7 @@ type wxPair struct{ icon1, icon2 int }
 
 var conditionToIcon = map[string]wxPair{
 	"sunny":           {wxSunny, -1},
-	"clear-night":     {wxSunny, -1},
+	"clear":           {wxSunny, -1}, // clear-night, as stripDayNight leaves it
 	"partlycloudy":    {wxSunny, wxCloudy},
 	"cloudy":          {wxCloudy, -1},
 	"rainy":           {-1, -1},     // rain uses dedicated 0x0a register
@@ -218,6 +218,14 @@ func (ic *irisClock) showFace(f Face, level byte) error {
 			}
 		case 2:
 			if fahrenOn {
+				v = level
+			}
+		case 3, 4: // the two segments of the 1 before the digits
+			if f.Temperature != "" && f.Hundred {
+				v = level
+			}
+		case 5: // the minus sign
+			if f.Temperature != "" && f.Negative {
 				v = level
 			}
 		case 6:
