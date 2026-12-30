@@ -36,8 +36,6 @@ setup_wifi() {
     # Stopping wifisvc leaves nobody to ask for an address. The pid file is where echod looks for the
     # client. With no network saved, echod starts one itself once it has joined one.
     if grep -q '^[[:space:]]*network=' /etc/wpa_supplicant.conf 2>/dev/null; then
-        # The stock setup hotspot's DHCP server, on this same interface: not in somebody's home network.
-        killall -q dnsmasq 2>/dev/null
         if ! pidof udhcpc >/dev/null 2>&1 && ! pidof dhcpcd >/dev/null 2>&1; then
             udhcpc -i wlan0 -b -R -t 10 -p /run/udhcpc.pid -s /usr/share/udhcpc/default.script \
                 >/dev/null 2>&1 &
@@ -115,8 +113,14 @@ sync_ntp() {
     [ -z "$NTPSERVERS" ] && NTPSERVERS="0.pool.ntp.org 1.pool.ntp.org"
     # Until it works: Wi-Fi may come up late, or be set up only later. Nothing else sets the time, since
     # the stock ntpdate.sh waits for the clock to be registered with Alexa.
-    until ntpdate -b -t 2 $NTPSERVERS >/dev/null 2>&1; do
+    # With ntpd running, after a restart, the time is kept already, and ntpdate would fail for ever.
+    until pidof ntpd >/dev/null || ntpdate -b -t 2 $NTPSERVERS >/dev/null 2>&1; do
         sleep 5
+    done
+    # On a network now, so the stock setup hotspot's DHCP server on this same interface has to go. Not
+    # earlier: at boot it comes up only after this script has started. echod's own hotspot is left alone.
+    for pid in $(ps | grep "[d]nsmasq.*--dhcp-range=192.168.2.50" | awk '{print $1}'); do
+        kill $pid 2>/dev/null
     done
     # As ntpdate.sh does then: the date the next boot starts from, and the daemon that keeps the time.
     date +%Y-%m-%d > /etc/last_date
