@@ -8,8 +8,9 @@
 #   airplay/bin/techo5-nqptp            nqptp (PTP for AirPlay 2)
 #   airplay/bin/avahi-daemon            mDNS/DNS-SD daemon
 #   ssh/bin/dropbearmulti               Dropbear (key-only, no password auth)
+#   bluetooth/                          bluetoothd and bluealsa, with their libraries
 #
-# All of them static. The recipe of all but echod, with the versions, is build-inputs-alpine.sh, which
+# All but the last are static. The recipe of all but echod, with the versions, is build-inputs-alpine.sh, which
 # build-inputs-mac.sh runs too. Here it runs inside Alpine's armv7 base under qemu-user and a user namespace — same approach as
 # sparrow's build-inputs.sh.
 #
@@ -27,6 +28,8 @@ INPUTS=$REPO/inputs
 WORK=${WORK:-$HOME/iris-build-inputs}
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.20"
 ALPINE_MINI="alpine-minirootfs-3.20.10-armv7.tar.gz"
+ALPINE_MINI_SHA256=bb903f7e47b4991c91ebf5677bc8f66df5d8e8c24a9c093ba072222243c83b75
+APK_STATIC="apk-tools-static-2.14.15-r0.apk"
 
 INNER=
 while [ $# -gt 0 ]; do
@@ -38,6 +41,9 @@ while [ $# -gt 0 ]; do
     esac
 done
 say() { echo "build-inputs: $*"; }
+die() { echo "build-inputs: $*" >&2; exit 1; }
+# check FILE SHA256
+check() { echo "$2  $1" | sha256sum -c --status - || die "$1 is not the file this script was written for (sha256)"; }
 
 if [ -z "$INNER" ]; then
     [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] || {
@@ -59,16 +65,17 @@ if [ -z "$INNER" ]; then
     mkdir "$WORK/patches"
     cp "$TREE"/tools/linux/{shairport-sync,nqptp}-*.patch "$WORK/patches/"
 
-    # Download Alpine minirootfs if not cached
-    MINI="$WORK/$ALPINE_MINI"
-    CACHED=$(ls "$INPUTS"/alpine-minirootfs-*-armv7.tar.gz 2>/dev/null | head -1) || true
-    if [ -n "$CACHED" ]; then
-        MINI="$CACHED"
+    # Download Alpine minirootfs if not cached. Only this version: inputs/ may hold a newer one, for the other
+    # devices, and build-inputs-mac.sh builds with Alpine 3.20 too.
+    MINI="$INPUTS/$ALPINE_MINI"
+    if [ -f "$MINI" ]; then
         say "using cached $MINI"
     else
         say "downloading Alpine minirootfs..."
+        MINI="$WORK/$ALPINE_MINI"
         curl -fSL "$ALPINE_MIRROR/releases/armv7/$ALPINE_MINI" -o "$MINI"
     fi
+    check "$MINI" "$ALPINE_MINI_SHA256"
 
     # Download apk.static if not available
     APK=${APK:-}
@@ -78,9 +85,15 @@ if [ -z "$INNER" ]; then
         done
     fi
     if [ -z "$APK" ]; then
+        case "$(uname -m)" in
+        x86_64) sum=887f790e36cfcd501117feaa9553767eca702e41c7863fb0a931349b1fc8944e;;
+        aarch64) sum=ea3a5325382c1862c2f5630f45540f6ec57b3eb1fdf09a15c3c094372f55e557;;
+        *) die "no apk.static known for $(uname -m): set APK to one";;
+        esac
         say "downloading apk.static..."
         APK="$WORK/apk.static"
-        curl -fSL "$ALPINE_MIRROR/main/$(uname -m)/apk-tools-static-2.14.15-r0.apk" -o "$WORK/apk-static.apk"
+        curl -fSL "$ALPINE_MIRROR/main/$(uname -m)/$APK_STATIC" -o "$WORK/apk-static.apk"
+        check "$WORK/apk-static.apk" "$sum"
         (cd "$WORK" && tar xzf apk-static.apk sbin/apk.static)
         mv "$WORK/sbin/apk.static" "$APK"
         chmod +x "$APK"
@@ -118,6 +131,8 @@ for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/
          ssh/bin/dropbearmulti; do
     install -D -m 755 "$R/out/$f" "$OUT/$f"
 done
+rm -rf "$OUT/bluetooth"
+cp -R "$R/out/bluetooth" "$OUT/bluetooth"
 # An earlier version of this script put musl libraries here, and the installers push whatever there is.
 rm -f "$OUT/airplay/lib/"*.so*
 

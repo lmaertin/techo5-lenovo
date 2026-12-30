@@ -1,6 +1,6 @@
 #!/bin/bash
-# deploy.sh — update echod, wake word models, tuning, watchdog and init script on an Iris (Lenovo Smart Clock
-# Essential) that install-iris.sh has set up.
+# deploy.sh — update echod, wake word models, tuning, AirPlay, Bluetooth, watchdog and init script on an Iris
+# (Lenovo Smart Clock Essential) that install-iris.sh has set up. Not SSH itself, which this may run over.
 #
 #   ./deploy.sh [path-to-echod]                            over USB (adb)
 #   HOST=<the clock's address> ./deploy.sh [path-to-echod] over SSH
@@ -85,6 +85,17 @@ dev "[ -x /rom/etc/init.d/S99techo5 ]" || die "techo5 is not installed on this c
     for f in "$INPUTS"/models/*; do
         echo "$f|644|/rom/usr/share/techo5/models/$(basename "$f")"
     done
+    # As far as they are built (build-inputs.sh, build-inputs-mac.sh).
+    for f in avahi-daemon:/rom/usr/sbin techo5-shairport-sync:/rom/usr/local/bin techo5-nqptp:/rom/usr/local/bin; do
+        [ ! -f "$INPUTS/airplay/bin/${f%%:*}" ] || echo "$INPUTS/airplay/bin/${f%%:*}|755|${f#*:}/${f%%:*}"
+    done
+    if [ -f "$INPUTS/bluetooth/bluealsa" ]; then
+        for f in "$INPUTS"/bluetooth/*; do
+            echo "$f|755|/rom/usr/lib/techo5-bt/$(basename "$f")"
+        done
+        echo "$SCRIPT_DIR/overlay/etc/bluealsa-dbus.conf|644|/rom/etc/bluealsa-dbus.conf"
+        echo "$SCRIPT_DIR/overlay/etc/bluetooth-main.conf|644|/rom/etc/bluetooth-main.conf"
+    fi
     echo "$SCRIPT_DIR/watchdog.sh|755|/rom/watchdog.sh"
     echo "$SCRIPT_DIR/S99techo5|755|/rom/etc/init.d/S99techo5"
 } >"$WORK/files"
@@ -166,6 +177,7 @@ $INIT stop
 for pid in $(ps | grep -E "S99techo5 (keep-alexa-off|sync-ntp)" | grep -v grep | awk '{print $1}'); do
     kill "$pid"
 done
+killall -q avahi-daemon techo5-shairport-sync techo5-nqptp
 while read -r n sum mode to; do
     mkdir -p "${to%/*}"
     [ ! -e "$to" ] || ln "$to" $OLD/"$n"

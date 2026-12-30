@@ -45,7 +45,7 @@ echo "--- Resetting Iris ($SERIAL) to stock..."
 echo "    Stopping techo5 services..."
 adb shell "killall -q echod 2>/dev/null; true"
 adb shell "for pid in \$(ps | grep watchdog.sh | grep -v grep | awk '{print \$1}'); do kill \$pid 2>/dev/null; done; true"
-adb shell "killall -q techo5-shairport-sync techo5-nqptp avahi-daemon nqptp dropbear 2>/dev/null; true"
+adb shell "killall -q techo5-shairport-sync techo5-nqptp avahi-daemon nqptp dropbear bluetoothd bluealsa 2>/dev/null; true"
 sleep 2
 
 # Remount /rom writable
@@ -59,7 +59,8 @@ adb shell "rm -rf /rom/tuning /rom/usr/share/techo5"
 adb shell "rm -f /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
 adb shell "rm -f /rom/usr/sbin/avahi-daemon /rom/usr/sbin/dropbearmulti"
 adb shell "rm -rf /rom/usr/lib/airplay"
-adb shell "rm -f /rom/etc/avahi-dbus.conf"
+adb shell "rm -rf /rom/usr/lib/techo5-bt"
+adb shell "rm -f /rom/etc/avahi-dbus.conf /rom/etc/bluealsa-dbus.conf /rom/etc/bluetooth-main.conf"
 
 # Remount /rom read-only
 adb shell "mount -o remount,ro /rom"

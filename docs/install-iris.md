@@ -33,7 +33,7 @@ cd tools/linux/iris
 ```
 
 This builds echod for the clock, and shairport-sync, nqptp, avahi and Dropbear inside Alpine armv7, all
-from source and static. Outputs land in `inputs/iris/`.
+from source and static. BlueZ and bluez-alsa, for Bluetooth, are Alpine's own. Outputs land in `inputs/iris/`.
 
 ## Installing
 
@@ -92,10 +92,20 @@ data:
 - Clock display with time, temperature, humidity, weekday, weather icons
 - Voice assistant (wake word detection, Home Assistant Assist pipeline)
 - Music playback via Music Assistant (sendspin streaming)
-- AirPlay 1 and AirPlay 2 streaming
+- AirPlay 1 and AirPlay 2 streaming, with the **AirPlay** switch in Home Assistant
+- Bluetooth: play from a phone to the clock ([below](#bluetooth))
 - Volume control (physical buttons and from Home Assistant / AirPlay)
 - Adaptive display brightness via the light sensor
 - SSH access (enable in Home Assistant, then send your key with the `ssh_keys` action)
+
+### Bluetooth
+
+To play from a phone, turn on the clock's **Bluetooth phone** switch in Home Assistant, and choose the clock in the
+phone's Bluetooth settings. The clock can be found for two minutes, its LEDs pulsing blue, and anyone nearby can pair
+meanwhile. The switch stays on while the phone is connected, and turning it off disconnects it. **Bluetooth forget
+phones** forgets them all. **Bluetooth pairing** is for a speaker or headphones the clock should play to.
+
+Leave the **Bluetooth proxy** off for this: it scans on the same radio, and the phone's sound stutters.
 
 ## Updating echod
 
@@ -107,8 +117,8 @@ To deploy a new echod build without redoing the full install:
 HOST=<the clock's address> ./deploy.sh     # over SSH, without a cable
 ```
 
-It sends echod, the wake word models, the speaker tuning, the watchdog and the init script, and only those that
-differ from what the clock has. AirPlay's and SSH's own programs come with `install-iris.sh` only.
+It sends echod, the wake word models, the speaker tuning, AirPlay's and Bluetooth's programs, the watchdog and the
+init script, and only those that differ from what the clock has. SSH's own program comes with `install-iris.sh` only.
 
 Over SSH, the clock has to have SSH on and your key (see [SSH access](#ssh-access)). `KEY` names another key than
 `~/.ssh/id_ed25519`. The first time, `ssh` shows the clock's fingerprint and asks whether to trust it.

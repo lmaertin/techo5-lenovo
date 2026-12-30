@@ -75,7 +75,7 @@ done
 echo "--- Checking build inputs..."
 MISSING=""
 for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/avahi-daemon \
-         ssh/bin/dropbearmulti models/alexa.tflite; do
+         ssh/bin/dropbearmulti bluetooth/bluetoothd bluetooth/bluealsa models/alexa.tflite; do
     [ -f "$INPUTS/$f" ] || MISSING="$MISSING  $f"
 done
 if [ -n "$MISSING" ]; then
@@ -229,6 +229,15 @@ for lib in "$INPUTS"/airplay/lib/*.so*; do
 done
 adb shell "mkdir -p /rom/etc"
 adb push "$SCRIPT_DIR/overlay/etc/avahi-dbus.conf" /rom/etc/avahi-dbus.conf
+
+echo "    Pushing Bluetooth..."
+adb shell "mkdir -p /rom/usr/lib/techo5-bt"
+for f in "$INPUTS"/bluetooth/*; do
+    adb push "$f" "/rom/usr/lib/techo5-bt/$(basename "$f")"
+done
+adb shell "chmod 755 /rom/usr/lib/techo5-bt/*"
+adb push "$SCRIPT_DIR/overlay/etc/bluealsa-dbus.conf" /rom/etc/bluealsa-dbus.conf
+adb push "$SCRIPT_DIR/overlay/etc/bluetooth-main.conf" /rom/etc/bluetooth-main.conf
 
 echo "    Pushing watchdog..."
 adb push "$SCRIPT_DIR/watchdog.sh" /rom/watchdog.sh

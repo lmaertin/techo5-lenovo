@@ -48,7 +48,7 @@ TECHO5's init script (`S99techo5`) runs last:
 | Speaker | AD82128 (ESMT) | I2C bus 0 at 0x2d, PCM on hw:0,0 | Kernel driver: sn5805 |
 | Microphones | PDM array | hw:0,1, S32_LE, 4 channels | 2 active + 2 dead lanes |
 | WiFi | BCM43456 (AP6256) | SDIO | Dual-band, rtl88x2cs driver |
-| Bluetooth | BCM43430A1 | UART /dev/ttyS1 | Attached by brcm_patchram_plus |
+| Bluetooth | BCM43430A1 | UART /dev/ttyS1 | Attached by brcm_patchram_plus; BlueZ and bluez-alsa are newer than the stock ones, in `/rom/usr/lib/techo5-bt` |
 | Light sensor | STK3311 | I2C bus 0 at 0x48 | Ambient light + proximity via IIO |
 | Buttons | 4× GPIO | Vol- (417), Vol+ (418), Action (504), Alarm (411) | |
 | Mute switch | Hardware | Back of device | Cuts mic + display mute icon, not readable in software |
@@ -106,12 +106,14 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod`, and fetches the wake word models |
 | `fetch-models.py` | Fetches the wake word models techo5 names into `inputs/iris/models/` (run by `build-echod.sh`) |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
-| `deploy.sh` | Updates echod, wake word models, tuning, watchdog and init script, over USB or SSH (`HOST=<address>`) |
+| `deploy.sh` | Updates echod, wake word models, tuning, AirPlay, Bluetooth, watchdog and init script, over USB or SSH (`HOST=<address>`) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
 | `watchdog.sh` | Monitors echod and restarts it on crash or hang |
 | `overlay/etc/techo5/device.conf` | Board identity and boot configuration |
 | `overlay/etc/avahi-dbus.conf` | D-Bus policy for avahi-daemon |
+| `overlay/etc/bluealsa-dbus.conf` | D-Bus policy for bluealsa |
+| `overlay/etc/bluetooth-main.conf` | bluetoothd's settings |
 | `overlay/tuning/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
 | `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
 | `echod-shared.patch` | Where they attach to techo5's own files |

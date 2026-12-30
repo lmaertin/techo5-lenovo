@@ -7,9 +7,13 @@ umask 022
 
 ECHOD=/rom/echod
 PIDFILE=/var/run/echod.pid
+# BlueZ and bluez-alsa, newer than the clock's own (build-inputs-alpine.sh).
+BT=/rom/usr/lib/techo5-bt
 
 # Services to stop: Alexa and all related daemons.
-ALEXA_SERVICES="S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify"
+# S47btmanagerd's Bluetooth manager crashes without them, is started again every second, and turns the Bluetooth
+# controller off each time.
+ALEXA_SERVICES="S48avs S47btmanagerd S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify"
 
 stop_alexa() {
     for svc in $ALEXA_SERVICES; do
@@ -25,9 +29,10 @@ kill_alexa() {
     killall -q tonly_button tonly_program tonly_base tonly_ota 2>/dev/null
     killall -q ledscreen MRMApp intercom tl_miniplayer ffsd_test 2>/dev/null
     killall -q ffsd-check.sh wifisvc 2>/dev/null
+    killall -q bt_moniter.sh btmanagerd bluezbled 2>/dev/null
     sleep 1
     # Force-kill anything that ignored SIGTERM.
-    killall -9 -q MRMApp wifisvc 2>/dev/null
+    killall -9 -q MRMApp wifisvc bt_moniter.sh btmanagerd bluezbled 2>/dev/null
 }
 
 # At boot the stock tonlymain_Lv1.sh starts them one after the other in the background, some only after this
@@ -36,7 +41,7 @@ keep_alexa_off() {
     i=0
     while [ $i -lt 45 ]; do
         if pidof SampleApp avs_moniter.sh ledscreen ledmngr lpsensor gsensor tonly_button tonly_program \
-            tonly_base tonly_ota MRMApp intercom tl_miniplayer ffsd-check.sh wifisvc >/dev/null; then
+            tonly_base tonly_ota MRMApp intercom tl_miniplayer ffsd-check.sh wifisvc bt_moniter.sh btmanagerd >/dev/null; then
             kill_alexa
         fi
         one_dhcp_client
@@ -83,9 +88,31 @@ setup_wifi() {
 }
 
 setup_bluetooth() {
-    if ! pidof bluealsa >/dev/null 2>&1; then
-        bluealsa -p a2dp-sink &
+    [ -x $BT/bluetoothd ] && [ -x $BT/bluealsa ] || return 0
+    # D-Bus policy for bluealsa
+    if ! cmp -s /rom/etc/bluealsa-dbus.conf /etc/dbus-1/system.d/bluealsa.conf; then
+        cp /rom/etc/bluealsa-dbus.conf /etc/dbus-1/system.d/bluealsa.conf
+        kill -HUP $(pidof dbus-daemon) 2>/dev/null
     fi
+    start-stop-daemon -S -q -b -m -p /run/techo5-bluetooth.pid -a /bin/sh -- /rom/etc/init.d/S99techo5 start-bluetooth
+}
+
+# Phones play to the clock, and the clock to speakers and headphones, once Home Assistant's Bluetooth switches
+# let them. Not before there is a controller: at boot its firmware is still loading when this script runs.
+start_bluetooth() {
+    i=0
+    until [ -e /sys/class/bluetooth/hci0 ]; do
+        [ $i -lt 60 ] || exit 1
+        sleep 1
+        i=$((i + 1))
+    done
+    # S44bluetooth has started the clock's own by now.
+    killall -q bluetoothd bluealsa
+    sleep 1
+    $BT/bluetoothd -n -f /rom/etc/bluetooth-main.conf --noplugin=network,sap >/dev/null 2>&1 &
+    sleep 2
+    mkdir -p /usr/var/lib/bluealsa
+    exec $BT/bluealsa -p a2dp-source -p a2dp-sink >/dev/null 2>&1
 }
 
 setup_ssh() {
@@ -253,9 +280,10 @@ stop() {
         kill $pid 2>/dev/null
     done
     # The helpers as well: they hold this script open, and /rom could not go back to read-only once it is replaced.
-    for pid in $(ps | grep -E "S99techo5 (keep-alexa-off|sync-ntp)" | grep -v grep | awk '{print $1}'); do
+    for pid in $(ps | grep -E "S99techo5 (keep-alexa-off|sync-ntp|start-bluetooth)" | grep -v grep | awk '{print $1}'); do
         kill $pid 2>/dev/null
     done
+    [ ! -x $BT/bluetoothd ] || killall -q bluetoothd bluealsa
     echo "techo5: stopping echod..."
     if [ -f $PIDFILE ]; then
         kill $(cat $PIDFILE) 2>/dev/null
@@ -289,6 +317,9 @@ case "$1" in
         ;;
     keep-alexa-off)
         keep_alexa_off
+        ;;
+    start-bluetooth)
+        start_bluetooth
         ;;
     *)
         echo "Usage: $0 {start|stop|restart}"

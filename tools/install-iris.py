@@ -52,12 +52,16 @@ INPUTS_NEEDED = (
     'airplay/bin/techo5-nqptp',
     'airplay/bin/avahi-daemon',
     'ssh/bin/dropbearmulti',
+    'bluetooth/bluetoothd',
+    'bluetooth/bluealsa',
     'models/alexa.tflite',
 )
 
 OVERLAY_FILES = {
     'tuning/EQ_100.cfg': '/rom/tuning/EQ_100.cfg',
     'tuning/MBCL.cfg': '/rom/tuning/MBCL.cfg',
+    'etc/bluealsa-dbus.conf': '/rom/etc/bluealsa-dbus.conf',
+    'etc/bluetooth-main.conf': '/rom/etc/bluetooth-main.conf',
     'etc/avahi-dbus.conf': '/rom/etc/avahi-dbus.conf',
 }
 
@@ -235,8 +239,8 @@ def main():
     if not dry:
         adb_shell('mkdir -p /rom/usr/share/techo5/models', exe=exe, serial=serial)
     models = os.path.join(inputs, 'models')
-    for name in sorted(os.listdir(models)):
-        adb_push(os.path.join(models, name), '/rom/usr/share/techo5/models/%s' % name,
+    for f in sorted(os.listdir(models)):
+        adb_push(os.path.join(models, f), '/rom/usr/share/techo5/models/%s' % f,
                  exe=exe, serial=serial, dry=dry)
     if not dry:
         adb_shell('chmod 644 /rom/usr/share/techo5/models/*', exe=exe, serial=serial)
@@ -262,6 +266,14 @@ def main():
             if lib.endswith('.so') or '.so.' in lib:
                 adb_push(os.path.join(lib_dir, lib), '/rom/usr/lib/airplay/%s' % lib,
                          exe=exe, serial=serial, dry=dry)
+
+    if not dry:
+        adb_shell('mkdir -p /rom/usr/lib/techo5-bt', exe=exe, serial=serial)
+    bluetooth = os.path.join(inputs, 'bluetooth')
+    for f in sorted(os.listdir(bluetooth)):
+        adb_push(os.path.join(bluetooth, f), '/rom/usr/lib/techo5-bt/%s' % f, exe=exe, serial=serial, dry=dry)
+    if not dry:
+        adb_shell('chmod 755 /rom/usr/lib/techo5-bt/*', exe=exe, serial=serial)
 
     adb_push(os.path.join(BOARD_DIR, 'watchdog.sh'), '/rom/watchdog.sh', exe=exe, serial=serial, dry=dry)
     if not dry:

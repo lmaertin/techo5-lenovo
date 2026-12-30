@@ -4,14 +4,18 @@
 # there is one recipe.
 #
 #   build-inputs-alpine.sh packages              print the Alpine packages the build needs
-#   build-inputs-alpine.sh build PATCHES OUT     build, and put airplay/bin and ssh/bin into OUT
+#   build-inputs-alpine.sh build PATCHES OUT     build, and put airplay/bin, ssh/bin and bluetooth into OUT
 #
-# Everything is linked statically. The clock's own system is glibc (/lib/ld-linux-armhf.so.3) and Alpine is
+# Everything that is built here is linked statically. The clock's own system is glibc (/lib/ld-linux-armhf.so.3) and Alpine is
 # musl, so a dynamic Alpine binary does not start there, and Alpine's libraries must not get into its /usr/lib.
 #
 # shairport-sync and nqptp are the versions techo5 builds (tools/linux/build-shairport-sync.sh there), with its
 # patches: echod gives nqptp -u and shairport-sync SPS_STDOUT_DELAY_FILE, which only the patched ones know. The
 # two share memory whose layout has a version, so they only ever move on together.
+#
+# BlueZ and bluez-alsa are Alpine's own, as techo5 has them. The clock's (5.49 and 1.2.0) are too old: echod talks
+# to bluealsa over D-Bus, which that one does not know, and a newer one needs a newer bluetoothd. Alpine has no
+# static ones, so they come with their libraries, and musl's loader, in a folder of their own, BT_DIR on the clock.
 set -euo pipefail
 
 SHAIRPORT_VERSION=5.6.3
@@ -30,7 +34,9 @@ PACKAGES="build-base linux-headers pkgconf autoconf automake libtool gettext-dev
 	libgcrypt-dev libgcrypt-static libgpg-error-dev libgpg-error-static
 	util-linux-dev util-linux-static openssl-dev openssl-libs-static zlib-dev zlib-static
 	libconfig-dev libconfig-static popt-dev popt-static soxr-dev soxr-static
-	avahi-dev libdaemon-dev dbus-dev expat-dev expat-static libcap-dev libcap-static"
+	avahi-dev libdaemon-dev dbus-dev expat-dev expat-static libcap-dev libcap-static
+	bluez bluez-alsa patchelf"
+BT_DIR=/rom/usr/lib/techo5-bt
 
 case "${1:-}" in
 packages) echo $PACKAGES; exit;;
@@ -161,5 +167,25 @@ put $B/dropbear/dropbearmulti "$OUT/ssh/bin/dropbearmulti"
 # An earlier version of this build put musl libraries here, and the installers push whatever there is.
 rm -f "$OUT"/airplay/lib/*.so*
 
+say "bluetooth..."
+BT=$OUT/bluetooth
+rm -rf "$BT"
+mkdir -p "$BT"
+for b in /usr/lib/bluetooth/bluetoothd /usr/bin/bluealsa; do
+	cp "$b" "$BT/"
+	for lib in $(ldd "$b" | grep -oE '/[^ ]+' | sort -u); do
+		cp -L "$lib" "$BT/"
+	done
+done
+chmod 755 "$BT"/*
+for f in "$BT"/*; do
+	case $f in */ld-musl-*) ;; *) patchelf --set-rpath $BT_DIR "$f";; esac
+done
+for b in bluetoothd bluealsa; do
+	patchelf --set-interpreter $BT_DIR/ld-musl-armhf.so.1 "$BT/$b"
+	v=$("$BT/ld-musl-armhf.so.1" --library-path "$BT" "$BT/$b" --version) || die "$b does not start with its own libraries"
+	say "$b $v"
+done
+
 say "checksums:"
-(cd "$OUT" && sha256sum airplay/bin/* ssh/bin/*)
+(cd "$OUT" && sha256sum airplay/bin/* ssh/bin/* bluetooth/*)
