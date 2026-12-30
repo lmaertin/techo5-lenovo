@@ -9,7 +9,7 @@
 # filesystem is the clock's but for what deploy-rootfs.sh adds with DEVICE_OVERLAY=tools/linux/sparrow/overlay
 # EXTRA_PACKAGES=busybox-extras: overlay/ (etc/techo5/device.conf, T5_BOARD=sparrow, which mkstore.sh
 # and slotctl check) laid over it, busybox-extras (udhcpd, for the setup hotspot) added with apk, and the
-# Bluetooth modules for the clock's two kernels when build-bt-modules.sh has left them in
+# Bluetooth modules for the clock's three kernels when build-bt-modules.sh has left them in
 # build/sparrow-bt-modules (or -b <dir>); without them the clock runs without Bluetooth.
 # Nothing else in it changes. Linux (WSL) with what mkstore.sh needs: qemu-user-static + binfmt for arm,
 # Alpine's static apk (inputs/apk.static, tools/fetch-inputs.py), uidmap; network for apk.

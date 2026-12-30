@@ -11,3 +11,4 @@ func buildBoard() (board, model, name string) {
 func Cannoli() bool { return false }
 func Brownie() bool { return false }
 func Churro() bool  { return false }
+func Lidar() bool   { return false }

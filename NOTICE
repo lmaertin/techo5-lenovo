@@ -42,8 +42,9 @@ echod
 
 Bluetooth modules for the Lenovo Smart Clock, tools/linux/sparrow/bt-modules
   compat-4.4.95.h is taken word for word from the CIP 4.4 kernel, and the patches change Linux: all
-  GPL-2.0. stock-symvers-2020.txt and -2021.txt list symbols of the clock's own two kernels. No release ships the
-  modules: tools/linux/sparrow/build-bt-modules.sh builds them on your computer.
+  GPL-2.0. stock-symvers-2020.txt and -2021.txt list symbols of two of the clock's own three
+  kernels; the third takes the 2020 modules. No release ships the modules:
+  tools/linux/sparrow/build-bt-modules.sh builds them on your computer.
 
 Bluetooth modules for the Lenovo Smart Display 7, tools/linux/ivy/build-bt-modules.sh
   Built with the Smart Clock's compat-4.4.95.h (above) from the CIP 4.4 kernel's Bluetooth code and Lenovo's
@@ -65,7 +66,22 @@ Linux kernel for the Lenovo ThinkSmart View, tools/linux/thinksmart/kernel
   GPL-2.0. patches/0001-0003 (q6asm-dai, by Vladyslav Tymoshchuk) and patches/0004 (the venus HFI
   parser) come from the same project, GPL-2.0. patches/0005, the front camera in the board device
   tree, is TECHO5's own, GPL-2.0-only OR BSD-3-Clause like the file it changes; patches/0006, the
-  video decoder's interrupt, is TECHO5's own, GPL-2.0-only like the file it changes.
+  video decoder's interrupt, is TECHO5's own, and patches/0007, the I2C bus's timeout, was written for
+  TECHO5 by Nixo-ID; both are GPL-2.0-only like the files they change.
+
+The Lenovo Smart Display 8's installer, tools/install-amber.py
+  Its backup, unlock and slot checks follow lenovo-display-ha-kiosk by Tristyn Russelo
+  (https://github.com/TRusselo/lenovo-display-ha-kiosk), MIT License; the notice is at the end of the file.
+  The EDL loader and Lenovo's unlock tool are not in this repository: the installer downloads them from where
+  that project takes them and checks them by sha256.
+
+Linux kernel for the Lenovo Smart Display 8, tools/linux/amber/kernel
+  The ThinkSmart View's kernel above, with its drivers and patches, built with this board's options
+  (amber.config), its device tree (src/apq8053-lenovo-sd-8501f.dts, which includes the ThinkSmart View's;
+  BSD-3-Clause like it) and two patches of TECHO5's own, GPL-2.0-only like the files they change:
+  patches/0001 (the TAS5825M in the TAS5805M driver) and patches/0002 (the VCNL4200's infrared emitter only
+  for proximity). build.sh writes the prepared source tree with its configuration beside the kernel, as
+  linux-7.1.3-techo5-amber-source.tar.xz. No release ships this kernel: it is built on your computer.
 
 Firmware in the Lenovo ThinkSmart View's image, tools/linux/thinksmart/mkstore.sh
   The store image carries, from Alpine's packages, two pieces of firmware anyone may pass on, each with
@@ -89,3 +105,11 @@ lk2nd for the Lenovo ThinkSmart View, tools/linux/thinksmart/lk2nd
   (techo5-lk2nd-thinksmart-<version>.img) publishes the source it was built from beside it, for the
   GPL: lk2nd-<tag>-techo5-thinksmart-<version>-source.tar.gz, the tree at that tag as build.sh
   archives it.
+
+lk2nd for the Lenovo Smart Display 8, tools/linux/amber/lk2nd
+  lk2nd (https://github.com/msm8916-mainline/lk2nd, tag 23.1), with the patches there, which are TECHO5's own:
+  extent trees in its ext2 reader, the board's device tree (BSD-3-Clause), its panel and the panel's power
+  (GPL-2.0-only, the panel's commands and timings read from Lenovo's device tree), TECHO5's logo
+  (BSD-3-Clause), the panel kept on for the kernel and ramoops for every kernel; little kernel's MIT License
+  and lk2nd's BSD-3-Clause for the rest, as its source files say. The image is unsigned. build.sh writes the
+  patched tree it was built from beside the image, as lk2nd-23.1-amber-source.tar.gz. No release ships it.

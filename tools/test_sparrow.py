@@ -332,7 +332,8 @@ class ModuleChoice(unittest.TestCase):
     BANNER = 'Linux version 4.4.95+ (android-build@host) (gcc version 4.9.x 20150123 (prerelease) (GCC) ) #1 SMP PREEMPT %s\n'
 
     def test_each_known_kernel_gets_its_own(self):
-        for built, kernel in (('Sun Dec 13 06:40:10 UTC 2020', '2020'), ('Tue Oct 5 18:35:18 UTC 2021', '2021')):
+        for built, kernel in (('Wed Nov 18 20:44:19 UTC 2020', '2020'), ('Sun Dec 13 06:40:10 UTC 2020', '2020'),
+                              ('Tue Oct 5 18:35:18 UTC 2021', '2021')):
             self.assertEqual(self.picked(self.BANNER % built), ['/lib/modules/4.4.95+/' + kernel, 'modules'])
 
     def test_another_kernel_gets_none(self):

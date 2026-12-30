@@ -9,9 +9,9 @@
 # rfcomm.ko, left in build/sparrow-bt-modules, where rootfs-from-release.sh takes them. CMAC is in the
 # kernel already.
 #
-# Two stock kernels are known, both 4.4.95+: one built on Dec 13 2020, one on Oct 5 2021. Each refuses the
-# other's modules, so each gets a set of its own, in 2020/ and 2021/. etc/techo5/device.conf picks one by the
-# running kernel's build date.
+# Three stock kernels are known, all 4.4.95+: built on Nov 18 2020, Dec 13 2020 and Oct 5 2021. The two from
+# 2020 take the same modules, and the one from 2021 refuses those, so there are two sets, in 2020/ and 2021/.
+# etc/techo5/device.conf picks one by the running kernel's build date.
 #
 # Unlike the Dot's, this kernel checks a version of every symbol a module imports (MODVERSIONS), which
 # stands for the types behind it. The kernel source here is Lenovo's published one (201904, a public copy),

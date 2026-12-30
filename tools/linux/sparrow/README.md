@@ -100,13 +100,14 @@ Dot 3's; `rootfs-from-release.sh` puts them in `/lib/modules/4.4.95+` from
 puts the chip behind `hci0`.
 
 This kernel has MODVERSIONS, so a module loads only if every symbol it imports has the kernel's own
-version. Two stock kernels are known, both 4.4.95+, and 135 of the 244 versions listed for the modules differ
-between them, so each has a set of its own:
+version. Three stock kernels are known, all 4.4.95+. The two from 2020 take the same modules; 135 of the 244
+versions listed for the modules differ between the December one and 2021's, so there are two sets:
 
 | Set | Kernel built (`/proc/version`) | Patches in `bt-modules/` | Loaded on a clock |
 | --- | --- | --- | --- |
-| `2020` | Dec 13 06:40:10 UTC 2020 | `all-vmacache-seqnum-64bit.patch` | yes |
-| `2021` | Oct 5 18:35:18 UTC 2021 | the same, and `2021-inode-i-sequence.patch` | not yet, only checked |
+| `2020` | Nov 18 20:44:19 UTC 2020 | `all-vmacache-seqnum-64bit.patch` | yes |
+| `2020` | Dec 13 06:40:10 UTC 2020 | the same modules | yes |
+| `2021` | Oct 5 18:35:18 UTC 2021 | the 2020 one, and `2021-inode-i-sequence.patch` | yes |
 
 `device.conf` picks the set by that date. On any other kernel nothing loads, and the log says
 `bt: no bluetooth.ko in /lib/modules/4.4.95+/unknown-kernel/extra`.
