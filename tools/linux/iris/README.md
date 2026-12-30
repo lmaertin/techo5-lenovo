@@ -6,7 +6,8 @@ PDM microphones (two active), a speaker behind an AD82128 (ESMT) amplifier, volu
 buttons, a hardware mute switch, and an STK3311 light sensor. TECHO5 runs on it with the Dot build
 (`layout.Iris`, build tag `dot,iris`) on Lenovo's stock 4.9.113 kernel.
 
-Status: working on one unit. Display, speaker, microphones, all four buttons, light sensor, WiFi,
+Status: **experimental**, support for this clock is still being built. Installed on one unit, with the factory
+firmware. Display, speaker, microphones, all four buttons, light sensor, WiFi,
 AirPlay 1 and 2, SSH (Dropbear), and Home Assistant integration are all functional.
 
 ## Prerequisites
@@ -105,7 +106,7 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod`, and fetches the wake word models |
 | `fetch-models.py` | Fetches the wake word models techo5 names into `inputs/iris/models/` (run by `build-echod.sh`) |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
-| `deploy.sh` | Quick redeploy of echod + tuning (dev workflow) |
+| `deploy.sh` | Updates echod, wake word models, tuning, watchdog and init script, over USB or SSH (`HOST=<address>`) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
 | `watchdog.sh` | Monitors echod and restarts it on crash or hang |

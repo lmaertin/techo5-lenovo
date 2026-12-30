@@ -4,6 +4,9 @@ The **Lenovo Smart Clock Essential with Alexa** (CD-4N342Y, codename "iris") is 
 clock with a 7-segment LED display, two microphones, a speaker, and four buttons. TECHO5 replaces
 the Alexa software and turns it into a Home Assistant voice satellite.
 
+> **Experimental.** Support for this clock is still being built, so expect things to change or not to work yet.
+> Installed on one unit, with the factory firmware.
+
 ## Before you start
 
 The Iris runs Buildroot (not Android). To install TECHO5, you need:
@@ -100,8 +103,24 @@ To deploy a new echod build without redoing the full install:
 
 ```bash
 ./build-echod.sh
-./deploy.sh
+./deploy.sh                                # over USB
+HOST=<the clock's address> ./deploy.sh     # over SSH, without a cable
 ```
+
+It sends echod, the wake word models, the speaker tuning, the watchdog and the init script, and only those that
+differ from what the clock has. AirPlay's and SSH's own programs come with `install-iris.sh` only.
+
+Over SSH, the clock has to have SSH on and your key (see [SSH access](#ssh-access)). `KEY` names another key than
+`~/.ssh/id_ed25519`. The first time, `ssh` shows the clock's fingerprint and asks whether to trust it.
+
+The clock checks everything it was sent before it replaces anything, and finishes by itself if the connection is
+lost meanwhile. If the new echod does not keep running, it goes back to the old files.
+
+### SSH access
+
+1. In Home Assistant, turn on the clock's **SSH** switch.
+2. Send your public key under **Developer Tools → Actions** with the clock's `ssh_keys` action.
+3. `ssh root@<the clock's address>`
 
 ## The way back
 
