@@ -22,8 +22,9 @@ Each step is checked before the next:
   3. deploy    Alexa stopped; echod, AirPlay, SSH, tuning and init pushed to /rom over adb
   4. start     S99techo5 start; echod confirmed running
 
-Linux (ADB over the USB gadget the unlock enables). The build inputs (tools/linux/iris/build-inputs.sh)
-need Linux with qemu-user-static for armv7.
+Linux (ADB over the USB gadget the unlock enables). The build inputs come from
+tools/linux/iris/build-inputs.sh (Linux with qemu-user-static for armv7) or build-inputs-mac.sh (macOS with
+Docker).
 """
 import argparse
 import os
@@ -133,7 +134,7 @@ def main():
 
     missing = [f for f in INPUTS_NEEDED if not os.path.isfile(os.path.join(inputs, f))]
     if missing:
-        fail('build inputs missing in %s:\n   %s\n   Build them first: bash tools/linux/iris/build-inputs.sh'
+        fail('build inputs missing in %s:\n   %s\n   Build them first: bash tools/linux/iris/build-inputs.sh (on macOS: build-inputs-mac.sh)'
              % (inputs, '\n   '.join(missing)))
 
     echod = a.echod

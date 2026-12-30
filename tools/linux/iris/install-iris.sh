@@ -5,7 +5,8 @@
 # and the device is reachable via ADB (adb devices shows it).
 #
 # Before running this, build the binaries:
-#   ./build-inputs.sh
+#   ./build-inputs.sh          (Linux)
+#   ./build-inputs-mac.sh      (macOS)
 #
 # This script:
 #   1. Checks that build inputs exist (inputs/iris/)
@@ -61,7 +62,7 @@ done
 if [ -n "$MISSING" ]; then
     echo "ERROR: $INPUTS/ missing:$MISSING"
     echo ""
-    echo "Build them first:  ./build-inputs.sh"
+    echo "Build them first:  ./build-inputs.sh (on macOS: ./build-inputs-mac.sh)"
     exit 1
 fi
 echo "    Build inputs OK"

@@ -58,15 +58,13 @@ Build the AirPlay and SSH binaries first (outputs to `inputs/iris/`):
 
 ```bash
 cd tools/linux/iris
-./build-inputs.sh
+./build-inputs.sh        # Linux: needs qemu-user-static with binfmt for arm, git and curl
+./build-inputs-mac.sh    # macOS: needs Docker Desktop (or colima), running
 ```
 
-This builds shairport-sync, nqptp, avahi, Dropbear and all required shared libraries from source
-inside an armv7 Alpine container (requires Docker and QEMU binfmt). One-time QEMU setup:
-
-```bash
-docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-```
+Both run the same recipe, `build-inputs-alpine.sh`, inside Alpine armv7: shairport-sync, nqptp, avahi and
+Dropbear from source, linked statically, since the clock's own system is glibc and Alpine is musl. The
+versions of shairport-sync and nqptp, and the patches for them, are the ones techo5 uses.
 
 ## Installing
 
@@ -95,7 +93,9 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 
 | Path | What |
 | --- | --- |
-| `build-inputs.sh` | Builds all AirPlay and SSH binaries from source into `inputs/iris/` |
+| `build-inputs.sh` | Builds all AirPlay and SSH binaries from source into `inputs/iris/` (Linux) |
+| `build-inputs-mac.sh` | The same on macOS, with Docker |
+| `build-inputs-alpine.sh` | The recipe both of them run, with the versions |
 | `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
 | `deploy.sh` | Quick redeploy of echod + tuning (dev workflow) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |

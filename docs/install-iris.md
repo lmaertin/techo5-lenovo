@@ -16,7 +16,8 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 2. **ADB** (`adb`) installed on your computer and the clock reachable over USB.
 
-3. **Docker** with QEMU binfmt for ARM (to build the binaries from source).
+3. To build the binaries from source: on Linux, **qemu-user-static** with binfmt for ARM, git and curl; on
+   macOS, **Docker Desktop** (or colima).
 
 4. **A built `echod` binary** for armhf. From a techo5 checkout:
    ```bash
@@ -27,16 +28,16 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 ## Building
 
-Build the AirPlay and SSH binaries first (one-time QEMU setup, then `build-inputs.sh`):
+Build the AirPlay and SSH binaries first:
 
 ```bash
-docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 cd tools/linux/iris
-./build-inputs.sh
+./build-inputs.sh        # on Linux
+./build-inputs-mac.sh    # on macOS
 ```
 
-This builds shairport-sync, nqptp, avahi, Dropbear and all shared libraries from source inside
-an armv7 Alpine container. Outputs land in `inputs/iris/`.
+This builds shairport-sync, nqptp, avahi and Dropbear from source inside Alpine armv7, as static
+binaries. Outputs land in `inputs/iris/`.
 
 ## Installing
 
