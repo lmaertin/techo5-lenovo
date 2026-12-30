@@ -146,11 +146,8 @@ func irisRaiseWritePriority() func() {
 // irisSystemTune applies system-level tuning to reduce audio stutter caused by
 // the Amlogic toddr handler periodically stopping TDM playback.
 func irisSystemTune() {
-	// WiFi power save causes latency spikes that aggravate the toddr drain.
-	if err := os.WriteFile("/proc/net/rtl88x2cs/wlan0/power_save", []byte("off"), 0); err != nil {
-		// Fallback: standard nl80211 path via iw (needs exec).
-		_ = os.WriteFile("/tmp/wifi_ps.sh", []byte("iw dev wlan0 set power_save off 2>/dev/null\n"), 0755)
-	}
+	// WiFi power save causes latency spikes that aggravate the toddr drain: S99techo5 turns it off, once
+	// the clock is on a network.
 	// Keep CPU at max to minimise scheduling latency for audio DMA.
 	for i := 0; i < 4; i++ {
 		_ = os.WriteFile(fmt.Sprintf("/sys/devices/system/cpu/cpu%d/cpufreq/scaling_governor", i), []byte("performance"), 0)

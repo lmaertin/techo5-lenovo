@@ -42,6 +42,10 @@ put_file() {
     adb shell "umask 077; cat /tmp/techo5-put > $1; chmod $2 $1; rm -f /tmp/techo5-put"
 }
 
+# Where echod keeps its name, key and settings on this clock. /data/misc/techo5 is where this script used to
+# write the first two: echod never read them there.
+STATE=/data/misc/echolocal
+
 # --- Parse arguments ---
 DEVICE_NAME=""
 WIFI_SSID=""
@@ -94,7 +98,7 @@ echo "    Device: $SERIAL"
 
 # --- Device name ---
 if [ -z "$DEVICE_NAME" ]; then
-    EXISTING_NAME=$(adb shell "cat /data/misc/techo5/name 2>/dev/null" | tr -d '\r\n')
+    EXISTING_NAME=$(adb shell "cat $STATE/name 2>/dev/null || cat /data/misc/techo5/name 2>/dev/null" | tr -d '\r\n')
     if [ -n "$EXISTING_NAME" ]; then
         echo "    Existing name: $EXISTING_NAME"
         read -rp "    Keep this name? [Y/n] " yn
@@ -124,7 +128,7 @@ fi
 echo "--- Setting up Home Assistant key..."
 BACKUP_DIR="$REPO_DIR/backups/$SERIAL"
 mkdir -p "$BACKUP_DIR"
-EXISTING_KEY=$(adb shell "cat /data/misc/techo5/psk 2>/dev/null" | tr -d '\r\n')
+EXISTING_KEY=$(adb shell "cat $STATE/psk 2>/dev/null" | tr -d '\r\n')
 if [ -n "$EXISTING_KEY" ]; then
     echo "    Existing HA key found (keeping it)."
     HA_KEY="$EXISTING_KEY"
@@ -184,9 +188,10 @@ adb shell 'mkdir -p /run/wpa; [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /ru
 
 # --- Write name and key ---
 echo "--- Writing device name and HA key..."
-adb shell "mkdir -p /data/misc/techo5; chmod 755 /data/misc /data/misc/techo5"
-printf '%s\n' "$DEVICE_NAME" | put_file /data/misc/techo5/name 644
-printf '%s\n' "$HA_KEY" | put_file /data/misc/techo5/psk 600
+adb shell "mkdir -p $STATE; chmod 755 /data/misc $STATE"
+printf '%s\n' "$DEVICE_NAME" | put_file $STATE/name 644
+printf '%s\n' "$HA_KEY" | put_file $STATE/psk 600
+adb shell "rm -f /data/misc/techo5/name /data/misc/techo5/psk; rmdir /data/misc/techo5 2>/dev/null; true"
 
 # --- Deploy ---
 echo "--- Deploying to /rom..."

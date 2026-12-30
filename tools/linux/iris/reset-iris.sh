@@ -67,7 +67,7 @@ adb shell "mount -o remount,ro /rom"
 # Clear data overlay and techo5 state
 echo "    Clearing data overlay and techo5 state..."
 adb shell "rm -rf /data/overlay/upper/*"
-adb shell "rm -rf /data/misc/techo5"
+adb shell "rm -rf /data/misc/techo5 /data/misc/echolocal"
 
 echo ""
 echo "=== Reset complete ==="

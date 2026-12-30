@@ -42,6 +42,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = 'iris'
 BOARD_DIR = os.path.join(HERE, 'linux', 'iris')
 DEFAULT_NAME = 'Smart Clock'
+# Where echod keeps its name, key and settings on this clock. OLD_STATE is where the installers used to write
+# the first two: echod never read them there.
+STATE = '/data/misc/echolocal'
+OLD_STATE = '/data/misc/techo5'
 
 INPUTS_NEEDED = (
     'airplay/bin/techo5-shairport-sync',
@@ -160,12 +164,12 @@ def main():
         api_key = None
         note('--for-someone-else: no name, key or Wi-Fi written')
     else:
-        existing = adb_shell('cat /data/misc/techo5/name 2>/dev/null', exe=exe, serial=serial, check=False).strip()
+        existing = adb_shell('cat %s/name 2>/dev/null || cat %s/name 2>/dev/null' % (STATE, OLD_STATE), exe=exe, serial=serial, check=False).strip()
         default = existing if existing else DEFAULT_NAME
         name = ask_name(a.name, default)
         note('name: %s' % name)
 
-        existing_key = adb_shell('cat /data/misc/techo5/psk 2>/dev/null', exe=exe, serial=serial, check=False).strip()
+        existing_key = adb_shell('cat %s/psk 2>/dev/null' % STATE, exe=exe, serial=serial, check=False).strip()
         if existing_key and valid_api_key(existing_key):
             api_key = existing_key
             note('keeping the existing Home Assistant key')
@@ -273,12 +277,14 @@ def main():
         adb_shell('sync; echo 2 > /proc/sys/vm/drop_caches; mount -o remount,ro /rom', exe=exe, serial=serial)
 
     if name and not dry:
-        adb_shell('mkdir -p /data/misc/techo5; chmod 755 /data/misc /data/misc/techo5', exe=exe, serial=serial)
-        adb_shell("printf '%s\\n' > /data/misc/techo5/name" % name.replace("'", "'\\''"),
+        adb_shell('mkdir -p %s; chmod 755 /data/misc %s' % (STATE, STATE), exe=exe, serial=serial)
+        adb_shell("printf '%%s\\n' '%s' > %s/name" % (name.replace("'", "'\\''"), STATE),
                   exe=exe, serial=serial)
     if api_key and not dry:
-        adb_shell("sh -c 'umask 077; printf \"%s\\n\" > /data/misc/techo5/psk'" % api_key,
+        adb_shell("sh -c 'umask 077; printf \"%s\\n\" > %s/psk; chmod 600 %s/psk'" % (api_key, STATE, STATE),
                   exe=exe, serial=serial)
+        adb_shell('rm -f %s/name %s/psk; rmdir %s 2>/dev/null; true' % (OLD_STATE, OLD_STATE, OLD_STATE),
+                  exe=exe, serial=serial, check=False)
 
     if wifi and not dry:
         note('configuring Wi-Fi: %s' % a.wifi)

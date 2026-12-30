@@ -107,6 +107,16 @@ setup_airplay() {
     fi
 }
 
+# The installers used to write the name to /data/misc/techo5, where echod does not look on this clock. The key
+# there was never used either, and is not taken over: Home Assistant has set one of its own since.
+setup_name() {
+    old=/data/misc/techo5/name
+    new=/data/misc/echolocal/name
+    [ -s "$old" ] && [ ! -e "$new" ] || return 0
+    mkdir -p "${new%/*}"
+    cp "$old" "$new.new" && mv "$new.new" "$new" || rm -f "$new.new"
+}
+
 # The wake word models that were installed with echod, any this clock does not have yet. Nothing there is
 # replaced, and a word the owner removed or replaced on the setup page (<id>.removed) stays gone.
 setup_models() {
@@ -137,6 +147,8 @@ sync_ntp() {
     for pid in $(ps | grep "[d]nsmasq.*--dhcp-range=192.168.2.50" | awk '{print $1}'); do
         kill $pid 2>/dev/null
     done
+    # In power saving, the Wi-Fi chip can answer late and miss multicast, which is how the clock is found.
+    iw dev wlan0 set power_save off 2>/dev/null
     # As ntpdate.sh does then: the date the next boot starts from, and the daemon that keeps the time.
     date +%Y-%m-%d > /etc/last_date
     # Its servers go on the command line: the clock has no ntp.conf.
@@ -165,6 +177,8 @@ start() {
 
     echo "techo5: setting up AirPlay..."
     setup_airplay
+
+    setup_name
 
     echo "techo5: setting up wake words..."
     setup_models
