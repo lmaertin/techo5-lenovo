@@ -13,7 +13,7 @@
 #   2. Generates a device name and HA key (or uses existing ones)
 #   3. Stops Alexa services
 #   4. Sets up WiFi (wpa_supplicant symlink for echod/Improv)
-#   5. Pushes echod, wake word models, tuning, and init script to /rom
+#   5. Pushes echod, wake word models, and init script to /rom
 #   6. Starts echod
 #
 # Usage:
@@ -200,11 +200,6 @@ adb shell "mount -o remount,rw /rom"
 echo "    Pushing echod binary ($(du -h "$ECHOD_BINARY" | cut -f1))..."
 adb push "$ECHOD_BINARY" /rom/echod
 adb shell "chmod 755 /rom/echod"
-
-echo "    Pushing tuning files..."
-adb shell "mkdir -p /rom/tuning"
-adb push "$SCRIPT_DIR/overlay/tuning/EQ_100.cfg" /rom/tuning/EQ_100.cfg
-adb push "$SCRIPT_DIR/overlay/tuning/MBCL.cfg" /rom/tuning/MBCL.cfg
 
 echo "    Pushing wake word models..."
 adb shell "mkdir -p /rom/usr/share/techo5/models"

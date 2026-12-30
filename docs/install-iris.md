@@ -19,12 +19,14 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 2. **ADB** (`adb`) installed on your computer and the clock reachable over USB.
 
-3. To build the binaries from source: on Linux, **qemu-user-static** with binfmt for ARM, git, curl and
-   Go (or Docker); on macOS, **Docker Desktop** (or colima).
+3. To build the binaries from source: on Linux, **qemu-user-static** with binfmt for ARM, git, curl, Python 3 and
+   Go (or Docker); on macOS, **Docker Desktop** (or colima), git and Python 3.
+
+4. A **2.4 GHz** Wi-Fi network. The clock's radio has no 5 GHz.
 
 ## Building
 
-Build echod and the AirPlay and SSH binaries first:
+Build echod and the AirPlay, Bluetooth and SSH programs first. It takes several minutes:
 
 ```bash
 cd tools/linux/iris
@@ -34,6 +36,9 @@ cd tools/linux/iris
 
 This builds echod for the clock, and shairport-sync, nqptp, avahi and Dropbear inside Alpine armv7, all
 from source and static. BlueZ and bluez-alsa, for Bluetooth, are Alpine's own. Outputs land in `inputs/iris/`.
+
+Both scripts run the same recipe. The Linux one was tried in Debian 13 on an ARM computer, and gave the same files as
+the macOS one, byte for byte. It has not been run on an x86 computer yet.
 
 ## Installing
 
@@ -56,14 +61,17 @@ The installer:
 2. Mounts `/rom` read-write and deploys:
    - `echod` to `/rom/echod`
    - Wake word models to `/rom/usr/share/techo5/models/` (copied to `/data` when echod starts)
-   - Speaker tuning files to `/rom/tuning/`
-   - AirPlay binaries (shairport-sync, nqptp, avahi) to `/rom/` and `/usr/local/`
+   - AirPlay programs (shairport-sync, nqptp, avahi) to `/rom/usr/local/bin/` and `/rom/usr/sbin/`
+   - Bluetooth programs (BlueZ, bluez-alsa) to `/rom/usr/lib/techo5-bt/`
    - Dropbear SSH binary to `/rom/usr/sbin/`
    - Init script to `/rom/etc/init.d/S99techo5`
    - Watchdog to `/rom/watchdog.sh`
 3. Generates a Home Assistant encryption key (backed up to `backups/<serial>/`)
 4. Configures WiFi if credentials were given
 5. Starts echod
+
+`python3 tools/install-iris.py`, from the repository's top folder, does the same, with the options of the other
+devices' installers: `--ssh-key`, `--dry-run`, `--for-someone-else`. `--help` lists them.
 
 ## Adding to Home Assistant
 
@@ -95,8 +103,13 @@ data:
 - AirPlay 1 and AirPlay 2 streaming, with the **AirPlay** switch in Home Assistant
 - Bluetooth: play from a phone to the clock ([below](#bluetooth))
 - Volume control (physical buttons and from Home Assistant / AirPlay)
+- Buttons: volume, the action button (hold it for five seconds for Bluetooth pairing), and the alarm button, which
+  snoozes
 - Adaptive display brightness via the light sensor
 - SSH access (enable in Home Assistant, then send your key with the `ssh_keys` action)
+
+Updates do not come from Home Assistant on this clock: no release carries its program. Build and
+[deploy](#updating-echod) them yourself.
 
 ### Bluetooth
 
@@ -117,8 +130,8 @@ To deploy a new echod build without redoing the full install:
 HOST=<the clock's address> ./deploy.sh     # over SSH, without a cable
 ```
 
-It sends echod, the wake word models, the speaker tuning, AirPlay's and Bluetooth's programs, the watchdog and the
-init script, and only those that differ from what the clock has. SSH's own program comes with `install-iris.sh` only.
+It sends echod, the wake word models, AirPlay's and Bluetooth's programs, the watchdog and the init script, and only
+those that differ from what the clock has. SSH's own program comes with `install-iris.sh` only.
 
 Over SSH, the clock has to have SSH on and your key (see [SSH access](#ssh-access)). `KEY` names another key than
 `~/.ssh/id_ed25519`. The first time, `ssh` shows the clock's fingerprint and asks whether to trust it.
@@ -150,8 +163,12 @@ The stock Alexa services start again. You can re-run `install-iris.sh` any time.
 crashes. The watchdog (`watchdog.sh`) re-initialises the amp registers before restarting echod.
 If sound is still missing after a watchdog restart, power-cycle the clock.
 
-**AirPlay stops working**: shairport-sync may crash under heavy use. The watchdog detects when
-echod hangs (no log output for 2 minutes) and restarts it, which also restarts shairport-sync.
+**The clock does not join the Wi-Fi**: it sees 2.4 GHz networks only.
+
+**AirPlay stops working**: turn the **AirPlay** switch in Home Assistant off and on again, or restart the clock.
+
+**A phone does not find the clock**: it can be found for two minutes after **Bluetooth phone** was turned on. Turn it
+off and on again.
 
 **SSH not starting**: SSH is managed by echod's security feature. It requires:
 1. An encrypted Home Assistant connection (the device must have an API key)

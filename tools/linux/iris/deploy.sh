@@ -1,5 +1,5 @@
 #!/bin/bash
-# deploy.sh — update echod, wake word models, tuning, AirPlay, Bluetooth, watchdog and init script on an Iris
+# deploy.sh — update echod, wake word models, AirPlay, Bluetooth, watchdog and init script on an Iris
 # (Lenovo Smart Clock Essential) that install-iris.sh has set up. Not SSH itself, which this may run over.
 #
 #   ./deploy.sh [path-to-echod]                            over USB (adb)
@@ -80,8 +80,6 @@ dev "[ -x /rom/etc/init.d/S99techo5 ]" || die "techo5 is not installed on this c
 # One line a file: where it is here, its mode, where it goes.
 {
     echo "$BINARY|755|/rom/echod"
-    echo "$SCRIPT_DIR/overlay/tuning/EQ_100.cfg|644|/rom/tuning/EQ_100.cfg"
-    echo "$SCRIPT_DIR/overlay/tuning/MBCL.cfg|644|/rom/tuning/MBCL.cfg"
     for f in "$INPUTS"/models/*; do
         echo "$f|644|/rom/usr/share/techo5/models/$(basename "$f")"
     done

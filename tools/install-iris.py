@@ -19,7 +19,7 @@ Each step is checked before the next:
 
   1. checks    adb reaches the device; it is an iris (Amlogic A113X); the build inputs are there
   2. name      a name for Home Assistant: given, existing on the device, or asked for
-  3. deploy    Alexa stopped; echod, AirPlay, SSH, tuning and init pushed to /rom over adb
+  3. deploy    Alexa stopped; echod, AirPlay, Bluetooth, SSH and init pushed to /rom over adb
   4. start     S99techo5 start; echod confirmed running
 
 Linux (ADB over the USB gadget the unlock enables). The build inputs come from
@@ -58,8 +58,6 @@ INPUTS_NEEDED = (
 )
 
 OVERLAY_FILES = {
-    'tuning/EQ_100.cfg': '/rom/tuning/EQ_100.cfg',
-    'tuning/MBCL.cfg': '/rom/tuning/MBCL.cfg',
     'etc/bluealsa-dbus.conf': '/rom/etc/bluealsa-dbus.conf',
     'etc/bluetooth-main.conf': '/rom/etc/bluetooth-main.conf',
     'etc/avahi-dbus.conf': '/rom/etc/avahi-dbus.conf',

@@ -55,6 +55,7 @@ adb shell "mount -o remount,rw /rom"
 # Remove techo5 files from /rom
 echo "    Removing techo5 files from /rom..."
 adb shell "rm -f /rom/echod /rom/watchdog.sh /rom/etc/init.d/S99techo5"
+# /rom/tuning: earlier installers put files there.
 adb shell "rm -rf /rom/tuning /rom/usr/share/techo5"
 adb shell "rm -f /rom/usr/local/bin/techo5-shairport-sync /rom/usr/local/bin/techo5-nqptp"
 adb shell "rm -f /rom/usr/sbin/avahi-daemon /rom/usr/sbin/dropbearmulti"

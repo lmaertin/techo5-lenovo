@@ -52,6 +52,13 @@ Bluetooth modules for the Lenovo Smart Display 7, tools/linux/ivy/build-bt-modul
   ships the modules: the script builds them on your computer. An image with them in it goes to nobody without
   their source.
 
+Programs for the Lenovo Smart Clock Essential with Alexa, tools/linux/iris/build-inputs-alpine.sh
+  Built on your computer from their own sources, checked by sha256: FFmpeg, Shairport Sync and nqptp, the last two
+  with techo5's patches (above), Avahi (https://avahi.org, LGPL-2.1-or-later) and Dropbear
+  (https://matt.ucc.asn.au/dropbear/dropbear.html, MIT-style). Taken from Alpine Linux's packages, with the
+  libraries they need: BlueZ (http://www.bluez.org, GPL-2.0-or-later) and bluez-alsa
+  (https://github.com/arkq/bluez-alsa, MIT). None of them is in this repository, and no release ships them.
+
 Linux kernel for the Lenovo ThinkSmart View, tools/linux/thinksmart/kernel
   Built from msm8953-mainline (https://github.com/msm8953-mainline/linux, tag v7.1.3-r0), GPL-2.0;
   build.sh writes the prepared source tree with its configuration (techo5-thinksmart.config) as

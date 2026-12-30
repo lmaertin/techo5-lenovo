@@ -6,4 +6,3 @@
 *.txt text eol=lf
 TECHO5_VERSION text eol=lf
 tools/linux/** text eol=lf
-tools/linux/iris/overlay/tuning/*.cfg binary

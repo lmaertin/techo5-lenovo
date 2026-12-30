@@ -8,7 +8,8 @@ buttons, a hardware mute switch, and an STK3311 light sensor. TECHO5 runs on it 
 
 Status: **experimental**, support for this clock is still being built. Installed on one unit, with the factory
 firmware. Display, speaker, microphones, all four buttons, light sensor, WiFi,
-AirPlay 1 and 2, SSH (Dropbear), and Home Assistant integration are all functional.
+AirPlay 1 and 2, music from a phone over Bluetooth, SSH (Dropbear), and Home Assistant integration are all
+functional. Playing from the clock to a Bluetooth speaker has not been tried.
 
 ## Prerequisites
 
@@ -34,10 +35,11 @@ TECHO5's init script (`S99techo5`) runs last:
 1. Stops the stock Alexa services and Lenovo daemons (ledscreen, MRMApp, tonly_*)
 2. Disables the unused Ethernet interface to free CPU
 3. Sets up WiFi (wpa_supplicant) and syncs NTP
-4. Creates Dropbear SSH symlinks and pre-generates host keys
-5. Sets up AirPlay (shairport-sync, nqptp)
-6. Starts `echod`, which takes over the display, speaker, buttons and microphones
-7. Starts a watchdog that restarts echod if it dies or hangs
+4. Starts Bluetooth audio (BlueZ and bluez-alsa) once the controller is there, in place of the stock bluetoothd
+5. Creates Dropbear SSH symlinks and pre-generates host keys
+6. Sets up AirPlay (shairport-sync, nqptp)
+7. Starts `echod`, which takes over the display, speaker, buttons and microphones
+8. Starts a watchdog that restarts echod if it dies
 
 ## Hardware map
 
@@ -47,19 +49,19 @@ TECHO5's init script (`S99techo5`) runs last:
 | Display | IS31FL3279 | I2C bus 0 at 0x34 | 7-segment clock + weather + 5 RGB LEDs |
 | Speaker | AD82128 (ESMT) | I2C bus 0 at 0x2d, PCM on hw:0,0 | Kernel driver: sn5805 |
 | Microphones | PDM array | hw:0,1, S32_LE, 4 channels | 2 active + 2 dead lanes |
-| WiFi | BCM43456 (AP6256) | SDIO | Dual-band, rtl88x2cs driver |
-| Bluetooth | BCM43430A1 | UART /dev/ttyS1 | Attached by brcm_patchram_plus; BlueZ and bluez-alsa are newer than the stock ones, in `/rom/usr/lib/techo5-bt` |
-| Light sensor | STK3311 | I2C bus 0 at 0x48 | Ambient light + proximity via IIO |
+| WiFi | BCM43430A1 (AP6212A) | SDIO | 2.4 GHz only, Broadcom's dhd driver |
+| Bluetooth | The same chip | UART /dev/ttyS1 | Attached by brcm_patchram_plus; BlueZ and bluez-alsa are newer than the stock ones, in `/rom/usr/lib/techo5-bt` |
+| Light sensor | STK3311 | I2C bus 1 at 0x48 | Ambient light + proximity via IIO |
 | Buttons | 4× GPIO | Vol- (417), Vol+ (418), Action (504), Alarm (411) | |
 | Mute switch | Hardware | Back of device | Cuts mic + display mute icon, not readable in software |
 
 ## Building
 
-Build echod and the AirPlay and SSH binaries first (outputs to `inputs/iris/`):
+Build echod and the AirPlay, Bluetooth and SSH programs first (outputs to `inputs/iris/`):
 
 ```bash
 cd tools/linux/iris
-./build-inputs.sh        # Linux: needs qemu-user-static with binfmt for arm, git, curl and Go (or Docker)
+./build-inputs.sh        # Linux: needs qemu-user-static with binfmt for arm, git, curl, python3 and Go (or Docker)
 ./build-inputs-mac.sh    # macOS: needs Docker Desktop (or colima), running
 ```
 
@@ -67,6 +69,9 @@ For all but echod, both run the same recipe, `build-inputs-alpine.sh`, inside Al
 shairport-sync, nqptp, avahi and
 Dropbear from source, linked statically, since the clock's own system is glibc and Alpine is musl. The
 versions of shairport-sync and nqptp, and the patches for them, are the ones techo5 uses.
+
+BlueZ and bluez-alsa are Alpine's packages, as in techo5's own images. The clock's (5.49 and 1.2.0) are too old:
+echod talks to bluez-alsa over D-Bus, which 1.2.0 does not have. They come with their libraries and musl's loader.
 
 ## Installing
 
@@ -77,7 +82,7 @@ cd tools/linux/iris
 ./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
 ```
 
-The installer stops Alexa, deploys echod and all support files (tuning, AirPlay, SSH, init script),
+The installer stops Alexa, deploys echod and all support files (AirPlay, Bluetooth, SSH, init script),
 configures WiFi, generates a Home Assistant encryption key, and starts echod. Add the device in
 Home Assistant as an ESPHome device using the printed key.
 
@@ -100,27 +105,31 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 
 | Path | What |
 | --- | --- |
-| `build-inputs.sh` | Builds echod and all AirPlay and SSH binaries from source into `inputs/iris/` (Linux) |
+| `build-inputs.sh` | Builds echod and the AirPlay, Bluetooth and SSH programs into `inputs/iris/` (Linux) |
 | `build-inputs-mac.sh` | The same on macOS, with Docker |
 | `build-inputs-alpine.sh` | The recipe both of them run for all but echod, with the versions |
 | `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod`, and fetches the wake word models |
 | `fetch-models.py` | Fetches the wake word models techo5 names into `inputs/iris/models/` (run by `build-echod.sh`) |
-| `install-iris.sh` | Full installer: deploy echod, tuning, AirPlay, SSH, WiFi, init script |
-| `deploy.sh` | Updates echod, wake word models, tuning, AirPlay, Bluetooth, watchdog and init script, over USB or SSH (`HOST=<address>`) |
+| `install-iris.sh` | Full installer: deploy echod, AirPlay, Bluetooth, SSH, WiFi, init script |
+| [`install-iris.py`](../../install-iris.py) | The same, with the options of the other devices' installers |
+| `deploy.sh` | Updates echod, wake word models, AirPlay, Bluetooth, watchdog and init script, over USB or SSH (`HOST=<address>`) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
-| `watchdog.sh` | Monitors echod and restarts it on crash or hang |
-| `overlay/etc/techo5/device.conf` | Board identity and boot configuration |
+| `watchdog.sh` | Restarts echod when it dies, and sets the amplifier up again |
+| `overlay/etc/techo5/device.conf` | Board identity and boot configuration, for techo5's boot scripts. The installers do not use it |
 | `overlay/etc/avahi-dbus.conf` | D-Bus policy for avahi-daemon |
 | `overlay/etc/bluealsa-dbus.conf` | D-Bus policy for bluealsa |
 | `overlay/etc/bluetooth-main.conf` | bluetoothd's settings |
-| `overlay/tuning/` | Speaker tuning files (FIR EQ coefficients from stock tonlyeq) |
 | `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
 | `echod-shared.patch` | Where they attach to techo5's own files |
 
 ## Known issues
 
-- Audio streaming (AirPlay, Music Assistant) occasionally has brief stutters due to CPU load from
-  the stock kernel's background services. A custom minimal kernel (as used on other techo5 devices)
-  would fix this but is not yet built for iris. A watchdog restarts echod if playback hangs
-  completely.
+- Tried on one unit only.
+- The stock kernel and its services leave little CPU to spare. AirPlay and Music Assistant play smoothly since their
+  lead fits the clock's short playback buffer (683 ms), but a load beside them can still be heard.
+- The watchdog also means to restart an echod that hangs, by its log in `/tmp/echod.log`. Nothing writes that file
+  yet, so only one that has ended is restarted.
+- No updates from Home Assistant: no release carries a build for this clock.
+- `echod/` and `echod-shared.patch` belong in techo5, where the other devices' board support is. Until they are there,
+  each new techo5 release may need the patch brought up to it.
