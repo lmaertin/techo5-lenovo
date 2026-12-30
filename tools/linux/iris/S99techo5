@@ -15,7 +15,20 @@ BT=/rom/usr/lib/techo5-bt
 # controller off each time.
 ALEXA_SERVICES="S48avs S47btmanagerd S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify"
 
+# Lenovo's updater, the program it installs an update with, and Amazon's Wi-Fi setup, which has no "stop". At boot
+# they would start before this script does.
+BLOCKED="tonly_ota swupdate ffs_test_server"
+
+# Removed from the overlay only: /rom keeps them, and they are back once reset-iris.sh has cleared the overlay.
+block_updates() {
+    grep -q "^overlayfs[^ ]* / overlay " /proc/mounts || return 0
+    for f in $BLOCKED; do
+        [ ! -e /rom/usr/bin/$f ] || rm -f /usr/bin/$f
+    done
+}
+
 stop_alexa() {
+    block_updates
     for svc in $ALEXA_SERVICES; do
         [ -x /etc/init.d/$svc ] && /etc/init.d/$svc stop >/dev/null 2>&1
     done
@@ -28,7 +41,7 @@ kill_alexa() {
     # Tonly/Lenovo daemons that fight echod for buttons, display, amp and CPU:
     killall -q tonly_button tonly_program tonly_base tonly_ota 2>/dev/null
     killall -q ledscreen MRMApp intercom tl_miniplayer ffsd_test 2>/dev/null
-    killall -q ffsd-check.sh wifisvc 2>/dev/null
+    killall -q ffsd-check.sh ffs_test_server swupdate wifisvc 2>/dev/null
     killall -q bt_moniter.sh btmanagerd bluezbled 2>/dev/null
     sleep 1
     # Force-kill anything that ignored SIGTERM.
@@ -48,6 +61,11 @@ keep_alexa_off() {
         sleep 2
         i=$((i + 1))
     done
+    # Only now: tonlymain_Lv1.sh waits for them, and sets up a few other things in between. It never ends by itself.
+    for pid in $(ps | grep "[t]onlymain_Lv1.sh" | awk '{print $1}'); do
+        kill $pid 2>/dev/null
+    done
+    killall -q StateMach cm_acfg tl_acfg eipcd
 }
 
 # The stock wifisvc and S41dhcpcd start dhcpcd, which the router gives another address than udhcpc. Whichever

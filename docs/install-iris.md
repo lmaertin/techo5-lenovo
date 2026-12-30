@@ -57,7 +57,7 @@ With WiFi credentials (so the clock connects without Home Assistant):
 
 The installer:
 
-1. Stops the stock Alexa services and Lenovo daemons
+1. Stops the stock Alexa services and Lenovo daemons, and blocks the stock firmware updates
 2. Mounts `/rom` read-write and deploys:
    - `echod` to `/rom/echod`
    - Wake word models to `/rom/usr/share/techo5/models/` (copied to `/data` when echod starts)
@@ -111,6 +111,9 @@ data:
 Updates do not come from Home Assistant on this clock: no release carries its program. Build and
 [deploy](#updating-echod) them yourself.
 
+Lenovo's own firmware updates are blocked while TECHO5 is installed, and nothing of Alexa's keeps running
+([details](../tools/linux/iris/README.md#the-stock-programs)).
+
 ### Bluetooth
 
 To play from a phone, turn on the clock's **Bluetooth phone** switch in Home Assistant, and choose the clock in the
@@ -155,7 +158,8 @@ cd tools/linux/iris
 ```
 
 This removes all techo5 files from `/rom`, clears the data overlay, and reboots.
-The stock Alexa services start again. You can re-run `install-iris.sh` any time.
+The stock Alexa services start again, and with them the stock firmware updates. You can re-run `install-iris.sh` any
+time.
 
 ## Troubleshooting
 

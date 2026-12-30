@@ -32,7 +32,8 @@ The Iris has no A/B slots. Its NAND flash holds a UBI volume (`/dev/ubi0_0`) mou
 
 TECHO5's init script (`S99techo5`) runs last:
 
-1. Stops the stock Alexa services and Lenovo daemons (ledscreen, MRMApp, tonly_*)
+1. Stops the stock Alexa services and Lenovo daemons (ledscreen, MRMApp, tonly_*), and keeps the stock updater from
+   starting ([below](#the-stock-programs))
 2. Disables the unused Ethernet interface to free CPU
 3. Sets up WiFi (wpa_supplicant) and syncs NTP
 4. Starts Bluetooth audio (BlueZ and bluez-alsa) once the controller is there, in place of the stock bluetoothd
@@ -40,6 +41,17 @@ TECHO5's init script (`S99techo5`) runs last:
 6. Sets up AirPlay (shairport-sync, nqptp)
 7. Starts `echod`, which takes over the display, speaker, buttons and microphones
 8. Starts a watchdog that restarts echod if it dies
+
+### The stock programs
+
+A stock update would replace the system TECHO5 lives in. `S99techo5` removes `tonly_ota` (Lenovo's updater),
+`swupdate` (what it installs with) and `ffs_test_server` (Amazon's Wi-Fi setup) from the overlay, so that they do not
+start at boot either. `/rom` keeps them, and `reset-iris.sh` brings them back with the rest of the stock system.
+
+Lenovo's `tonlymain_Lv1.sh` starts the rest at boot, some of it only after `S99techo5` has run. So the script keeps
+looking for Alexa's and Lenovo's programs for about a minute and a half and ends them. `eipcd`, `cm_acfg`, `tl_acfg` and
+`StateMach` go last, with `tonlymain_Lv1.sh` itself, which waits for them while it sets up the system. After about
+two minutes only `input_eventd` and `usb_monitor` are left. They do not use the network.
 
 ## Hardware map
 
