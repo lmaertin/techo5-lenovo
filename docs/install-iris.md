@@ -44,7 +44,7 @@ cd tools/linux/iris
 With WiFi credentials (so the clock connects without Home Assistant):
 
 ```bash
-./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
+./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
 ```
 
 The installer:

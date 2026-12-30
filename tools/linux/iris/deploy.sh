@@ -17,7 +17,8 @@ if [ ! -f "$BINARY" ]; then
 fi
 
 echo "--- Stopping echod on device"
-adb shell "killall -q echod SampleApp avs_moniter.sh tl_miniplayer 2>/dev/null || true"
+# Through the init script, which stops the watchdog first: it would start echod again meanwhile.
+adb shell "[ -x /etc/init.d/S99techo5 ] && /etc/init.d/S99techo5 stop >/dev/null 2>&1; killall -q echod SampleApp avs_moniter.sh tl_miniplayer 2>/dev/null || true"
 sleep 1
 
 echo "--- Remounting /rom read-write"
@@ -37,10 +38,12 @@ adb push "$SCRIPT_DIR/S99techo5" /rom/etc/init.d/S99techo5
 adb shell "chmod +x /rom/etc/init.d/S99techo5"
 
 echo "--- Remounting /rom read-only"
-adb shell "mount -o remount,ro /rom"
+# / is an overlay over /rom, and keeps the files replaced there: /rom would stay writable, and the old init
+# script would run.
+adb shell "sync; echo 2 > /proc/sys/vm/drop_caches; mount -o remount,ro /rom"
 
 echo "--- Starting echod"
-adb shell "/etc/init.d/S99techo5 restart"
+adb shell "/rom/etc/init.d/S99techo5 restart"
 sleep 3
 
 PID=$(adb shell "pidof echod" 2>/dev/null)

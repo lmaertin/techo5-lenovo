@@ -4,3 +4,6 @@
 /inputs/
 /out/
 __pycache__/
+
+# The installers keep the Home Assistant keys here.
+/backups/

@@ -19,13 +19,28 @@
 # Usage:
 #   ./install-iris.sh                       # interactive: asks for device name
 #   ./install-iris.sh --name "Bedroom"      # non-interactive
-#   ./install-iris.sh --name "Bedroom" --wifi "MyNetwork" --wifi-pass "secret"
+#   ./install-iris.sh --name "Bedroom" --wifi "MyNetwork"     # asks for the passphrase
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 INPUTS="$REPO_DIR/inputs/iris"
+
+# adb shell would swallow what is typed here for a later question.
+adb() { command adb "$@" </dev/null; }
+
+# put_file PATH MODE: write stdin to a file on the clock. Not with "adb shell cat > PATH": the clock's old
+# adbd never passes the end of the input on, and cat waits for ever.
+put_file() {
+    local tmp rc=0
+    tmp=$(mktemp)
+    cat > "$tmp"
+    adb push "$tmp" /tmp/techo5-put >/dev/null || rc=1
+    rm -f "$tmp"
+    [ "$rc" = 0 ] || { echo "ERROR: could not write $1 on the clock"; exit 1; }
+    adb shell "umask 077; cat /tmp/techo5-put > $1; chmod $2 $1; rm -f /tmp/techo5-put"
+}
 
 # --- Parse arguments ---
 DEVICE_NAME=""
@@ -40,11 +55,11 @@ while [ $# -gt 0 ]; do
         --wifi-pass)  WIFI_PASS="$2"; shift 2 ;;
         --binary)     ECHOD_BINARY="$2"; shift 2 ;;
         -h|--help)
-            echo "Usage: $0 [--name NAME] [--wifi SSID --wifi-pass PASS] [--binary PATH]"
+            echo "Usage: $0 [--name NAME] [--wifi SSID [--wifi-pass PASS]] [--binary PATH]"
             echo ""
             echo "  --name NAME        Device name for Home Assistant (default: asks)"
             echo "  --wifi SSID        WiFi network to configure"
-            echo "  --wifi-pass PASS   WiFi password"
+            echo "  --wifi-pass PASS   WiFi password (default: asks, which keeps it out of the shell history)"
             echo "  --binary PATH      Path to echod binary (default: inputs/iris/echod)"
             exit 0
             ;;
@@ -93,6 +108,18 @@ if [ -z "$DEVICE_NAME" ]; then
 fi
 [ -z "$DEVICE_NAME" ] && { echo "ERROR: Device name required."; exit 1; }
 
+# --- WiFi passphrase ---
+if [ -n "$WIFI_SSID" ]; then
+    if [ -z "$WIFI_PASS" ]; then
+        read -rsp "    Passphrase for '$WIFI_SSID': " WIFI_PASS
+        echo
+    fi
+    if [ ${#WIFI_PASS} -lt 8 ] || [ ${#WIFI_PASS} -gt 63 ]; then
+        echo "ERROR: a WPA passphrase is 8 to 63 characters."
+        exit 1
+    fi
+fi
+
 # --- HA key ---
 echo "--- Setting up Home Assistant key..."
 BACKUP_DIR="$REPO_DIR/backups/$SERIAL"
@@ -120,7 +147,9 @@ fi
 
 # --- Stop Alexa ---
 echo "--- Stopping Alexa services..."
-adb shell 'for svc in S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify; do
+# An echod from before through its init script, which stops the watchdog first.
+adb shell '[ -x /etc/init.d/S99techo5 ] && /etc/init.d/S99techo5 stop >/dev/null 2>&1
+for svc in S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify; do
     [ -x /etc/init.d/$svc ] && /etc/init.d/$svc stop >/dev/null 2>&1
 done
 killall -q SampleApp avs_moniter.sh ace_eventmgr initDB 2>/dev/null
@@ -135,9 +164,11 @@ true'
 
 # --- WiFi ---
 echo "--- Setting up WiFi..."
-if [ -n "$WIFI_SSID" ] && [ -n "$WIFI_PASS" ]; then
-    adb shell "cat > /data/misc/wifi/wpa_supplicant.conf" <<WPAEOF
+if [ -n "$WIFI_SSID" ]; then
+    # The file the clock's wpa_supplicant is started with (S42wifi).
+    put_file /etc/wpa_supplicant.conf 600 <<WPAEOF
 ctrl_interface=/var/run/wpa_supplicant
+ap_scan=1
 update_config=1
 
 network={
@@ -147,15 +178,15 @@ network={
 }
 WPAEOF
     echo "    Configured WiFi: $WIFI_SSID"
-    adb shell 'killall -HUP wpa_supplicant 2>/dev/null; true'
+    adb shell 'wpa_cli -i wlan0 reconfigure >/dev/null 2>&1; true'
 fi
 adb shell 'mkdir -p /run/wpa; [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ] && ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0; true'
 
 # --- Write name and key ---
 echo "--- Writing device name and HA key..."
-adb shell "mkdir -p /data/misc/techo5"
-printf '%s\n' "$DEVICE_NAME" | adb shell "cat > /data/misc/techo5/name"
-printf '%s\n' "$HA_KEY" | adb shell "sh -c 'umask 077; cat > /data/misc/techo5/psk'"
+adb shell "mkdir -p /data/misc/techo5; chmod 755 /data/misc /data/misc/techo5"
+printf '%s\n' "$DEVICE_NAME" | put_file /data/misc/techo5/name 644
+printf '%s\n' "$HA_KEY" | put_file /data/misc/techo5/psk 600
 
 # --- Deploy ---
 echo "--- Deploying to /rom..."
@@ -195,14 +226,34 @@ echo "    Pushing init script..."
 adb push "$SCRIPT_DIR/S99techo5" /rom/etc/init.d/S99techo5
 adb shell "chmod 755 /rom/etc/init.d/S99techo5"
 
-adb shell "mount -o remount,ro /rom"
+# / is an overlay over /rom, and keeps the files replaced there: /rom would stay writable, and the old init
+# script would run.
+adb shell "sync; echo 2 > /proc/sys/vm/drop_caches; mount -o remount,ro /rom"
 
 # --- Start ---
 echo "--- Starting echod..."
-adb shell "/etc/init.d/S99techo5 start"
+adb shell "/rom/etc/init.d/S99techo5 start"
 sleep 3
 
 PID=$(adb shell "pidof echod" 2>/dev/null | tr -d '\r\n')
+
+# --- WiFi result ---
+if [ -n "$WIFI_SSID" ]; then
+    echo "--- Waiting for WiFi..."
+    IP=""
+    for _ in $(seq 1 20); do
+        IP=$(adb shell "ifconfig wlan0" | tr -d '\r' | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p')
+        [ -n "$IP" ] && break
+        sleep 2
+    done
+    if [ -n "$IP" ]; then
+        echo "    Connected: $IP"
+    else
+        echo "    WARNING: no address from '$WIFI_SSID' yet:" \
+            "$(adb shell 'wpa_cli -i wlan0 status' | tr -d '\r' | grep '^wpa_state=' || true)"
+        echo "    Wrong passphrase or out of range? Run this again with --wifi."
+    fi
+fi
 if [ -n "$PID" ]; then
     echo ""
     echo "=== Setup complete ==="

@@ -31,6 +31,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from techo5lib import (LET_ADD_HELP, ask_name, ask_wifi, check_gift, check_let_add,  # noqa: E402
@@ -194,6 +195,7 @@ def main():
     if not dry:
         note('stopping Alexa services')
         adb_shell(
+            '[ -x /etc/init.d/S99techo5 ] && /etc/init.d/S99techo5 stop >/dev/null 2>&1; '
             'for svc in S48avs S47kvs S47eventmgr S47ffstestserver S38aipc S81spotify; do '
             '[ -x /etc/init.d/$svc ] && /etc/init.d/$svc stop >/dev/null 2>&1; done; '
             'killall -q SampleApp avs_moniter.sh ace_eventmgr initDB 2>/dev/null; '
@@ -255,10 +257,12 @@ def main():
         adb_shell('chmod 755 /rom/etc/init.d/S99techo5', exe=exe, serial=serial)
 
     if not dry:
-        adb_shell('mount -o remount,ro /rom', exe=exe, serial=serial)
+        # / is an overlay over /rom, and keeps the files replaced there: /rom would stay writable, and the
+        # old init script would run.
+        adb_shell('sync; echo 2 > /proc/sys/vm/drop_caches; mount -o remount,ro /rom', exe=exe, serial=serial)
 
     if name and not dry:
-        adb_shell('mkdir -p /data/misc/techo5', exe=exe, serial=serial)
+        adb_shell('mkdir -p /data/misc/techo5; chmod 755 /data/misc /data/misc/techo5', exe=exe, serial=serial)
         adb_shell("printf '%s\\n' > /data/misc/techo5/name" % name.replace("'", "'\\''"),
                   exe=exe, serial=serial)
     if api_key and not dry:
@@ -267,10 +271,16 @@ def main():
 
     if wifi and not dry:
         note('configuring Wi-Fi: %s' % a.wifi)
-        adb_shell("cat > /data/misc/wifi/wpa_supplicant.conf << 'WPAEOF'\n"
-                  "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n\nnetwork={\n"
-                  "\tssid=\"%s\"\n\tpsk=\"%s\"\n\tkey_mgmt=WPA-PSK\n}\nWPAEOF" % (a.wifi, wifi.split('psk=')[1].split('\n')[0]),
-                  exe=exe, serial=serial, check=False)
+        # The file the clock's wpa_supplicant is started with (S42wifi); wifi is ssid= and psk= in hex.
+        conf = ('ctrl_interface=/var/run/wpa_supplicant\nap_scan=1\nupdate_config=1\n\n'
+                'network={\n%s\tkey_mgmt=WPA-PSK\n}\n' % ''.join('\t%s\n' % l for l in wifi.splitlines()))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'wpa_supplicant.conf')
+            write_private(path, conf)
+            adb_push(path, '/tmp/techo5-put', exe=exe, serial=serial)
+        adb_shell('umask 077; cat /tmp/techo5-put > /etc/wpa_supplicant.conf; '
+                  'chmod 600 /etc/wpa_supplicant.conf; rm -f /tmp/techo5-put; '
+                  'wpa_cli -i wlan0 reconfigure >/dev/null 2>&1; true', exe=exe, serial=serial, check=False)
 
     if ssh_pub and not dry:
         note('writing SSH key')
@@ -287,7 +297,7 @@ def main():
         return
 
     note('starting techo5')
-    adb_shell('/etc/init.d/S99techo5 start', exe=exe, serial=serial, check=False)
+    adb_shell('/rom/etc/init.d/S99techo5 start', exe=exe, serial=serial, check=False)
 
     import time
     time.sleep(3)

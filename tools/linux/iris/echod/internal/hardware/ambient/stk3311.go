@@ -52,7 +52,8 @@ type stk3311 struct {
 }
 
 func openSTK3311() (*stk3311, error) {
-	bus, err := i2c.Open(stkBus, stkAddr, false)
+	// Forced: the kernel's driver has the address, and does not read the sensor by itself.
+	bus, err := i2c.Open(stkBus, stkAddr, true)
 	if err != nil {
 		return nil, err
 	}

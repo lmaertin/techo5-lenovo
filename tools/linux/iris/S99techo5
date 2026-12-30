@@ -2,6 +2,9 @@
 # techo5 init script for the Lenovo Smart Clock Essential (Iris)
 # Stops Alexa services and starts echod.
 
+# Started over adb, the umask is 0, and what echod creates would be writable by everybody.
+umask 022
+
 ECHOD=/rom/echod
 PIDFILE=/var/run/echod.pid
 
@@ -29,6 +32,16 @@ setup_wifi() {
     fi
     if [ -S /var/run/wpa_supplicant/wlan0 ] && [ ! -S /run/wpa/wlan0 ]; then
         ln -sf /var/run/wpa_supplicant/wlan0 /run/wpa/wlan0
+    fi
+    # Stopping wifisvc leaves nobody to ask for an address. The pid file is where echod looks for the
+    # client. With no network saved, echod starts one itself once it has joined one.
+    if grep -q '^[[:space:]]*network=' /etc/wpa_supplicant.conf 2>/dev/null; then
+        # The stock setup hotspot's DHCP server, on this same interface: not in somebody's home network.
+        killall -q dnsmasq 2>/dev/null
+        if ! pidof udhcpc >/dev/null 2>&1 && ! pidof dhcpcd >/dev/null 2>&1; then
+            udhcpc -i wlan0 -b -R -t 10 -p /run/udhcpc.pid -s /usr/share/udhcpc/default.script \
+                >/dev/null 2>&1 &
+        fi
     fi
 }
 
@@ -100,10 +113,15 @@ sync_ntp() {
     NTPSERVERS=""
     [ -r /etc/default/ntpd ] && . /etc/default/ntpd
     [ -z "$NTPSERVERS" ] && NTPSERVERS="0.pool.ntp.org 1.pool.ntp.org"
-    for i in 1 2 3 4 5; do
-        ntpdate -b $NTPSERVERS >/dev/null 2>&1 && break
-        sleep 2
+    # Until it works: Wi-Fi may come up late, or be set up only later. Nothing else sets the time, since
+    # the stock ntpdate.sh waits for the clock to be registered with Alexa.
+    until ntpdate -b -t 2 $NTPSERVERS >/dev/null 2>&1; do
+        sleep 5
     done
+    # As ntpdate.sh does then: the date the next boot starts from, and the daemon that keeps the time.
+    date +%Y-%m-%d > /etc/last_date
+    # Its servers go on the command line: the clock has no ntp.conf.
+    start-stop-daemon -S -q -x /usr/sbin/ntpd -- $NTPSERVERS >/dev/null 2>&1
 }
 
 start() {
@@ -117,7 +135,8 @@ start() {
     setup_wifi
 
     echo "techo5: syncing time..."
-    sync_ntp &
+    # A daemon of its own: a child would end with the adb connection it was started over.
+    start-stop-daemon -S -q -b -m -p /run/techo5-ntp.pid -a /bin/sh -- /rom/etc/init.d/S99techo5 sync-ntp
 
     echo "techo5: starting Bluetooth audio..."
     setup_bluetooth
@@ -148,7 +167,12 @@ stop() {
     for pid in $(ps | grep "echod run" | grep -v grep | awk '{print $1}'); do
         kill $pid 2>/dev/null
     done
-    sleep 1
+    # Until it has let go of its file: replaced while open, it keeps /rom from going back to read-only.
+    for i in 1 2 3 4 5 6 7 8; do
+        pidof echod >/dev/null || break
+        sleep 1
+    done
+    killall -9 -q echod 2>/dev/null
     rm -f $PIDFILE
 }
 
@@ -163,6 +187,9 @@ case "$1" in
         stop
         sleep 1
         start
+        ;;
+    sync-ntp)
+        sync_ntp
         ;;
     *)
         echo "Usage: $0 {start|stop|restart}"

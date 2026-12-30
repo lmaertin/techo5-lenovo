@@ -73,7 +73,7 @@ After unlocking with [iris-unlock](https://github.com/lmaertin/iris-unlock) and 
 
 ```bash
 cd tools/linux/iris
-./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork" --wifi-pass "secret"
+./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
 ```
 
 The installer stops Alexa, deploys echod and all support files (tuning, AirPlay, SSH, init script),

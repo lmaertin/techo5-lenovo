@@ -586,6 +586,21 @@ index f0549884..87028568 100644
  
  package layout
  
+diff --git a/echod/internal/layout/mac_idme.go b/echod/internal/layout/mac_idme.go
+index 067057ac..0e327553 100644
+--- a/echod/internal/layout/mac_idme.go
++++ b/echod/internal/layout/mac_idme.go
+@@ -8,8 +8,8 @@ import "os"
+ // the eMMC on TECHO5's mainline ones (readIDME).
+ func readMAC() ([]byte, error) {
+ 	mac, err := readIDME("mac_addr", os.ReadFile)
+-	if err != nil && (Sparrow() || Ivy()) {
+-		// No idme on the Lenovo Smart Clock or Smart Display: the Wi-Fi chip's own address, as it is,
++	if err != nil && (Sparrow() || Ivy() || Iris()) {
++		// No idme on the Lenovo Smart Clocks or Smart Display: the Wi-Fi chip's own address, as it is,
+ 		// which stays the same across restarts.
+ 		if b, werr := os.ReadFile("/sys/class/net/wlan0/address"); werr == nil {
+ 			return b, nil
 diff --git a/echod/internal/update/arch_dot.go b/echod/internal/update/arch_dot.go
 index 189188a9..426de316 100644
 --- a/echod/internal/update/arch_dot.go
