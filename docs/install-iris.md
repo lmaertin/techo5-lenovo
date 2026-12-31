@@ -163,6 +163,16 @@ time.
 
 ## Troubleshooting
 
+**Finding out what happened**: echod's log is in `/data/techo5-linux/echod.log`, and what is older in `echod.log.1`.
+Both outlast a restart. Read it over SSH, or over USB:
+
+```
+adb shell tail -200 /data/techo5-linux/echod.log
+```
+
+It names networks, addresses and devices. The diagnostics on the setup page have the log with those taken out: use
+them for an issue.
+
 **No sound after a crash**: The AD82128 amplifier sometimes enters a corrupt state after echod
 crashes. The watchdog (`watchdog.sh`) re-initialises the amp registers before restarting echod.
 If sound is still missing after a watchdog restart, power-cycle the clock.

@@ -7,6 +7,8 @@ umask 022
 
 ECHOD=/rom/echod
 PIDFILE=/var/run/echod.pid
+# Where echod looks for its log, for the diagnostics on its setup page. The same as on an Echo Dot.
+LOG=/data/techo5-linux/echod.log
 # BlueZ and bluez-alsa, newer than the clock's own (build-inputs-alpine.sh).
 BT=/rom/usr/lib/techo5-bt
 
@@ -223,6 +225,14 @@ setup_models() {
     done
 }
 
+# echod with its log, in place of this script. watchdog.sh starts it this way too, and keeps the log short.
+run_echod() {
+    mkdir -p "${LOG%/*}"
+    # Root's alone: it names networks, addresses and devices. Without room for it echod runs all the same.
+    (umask 077; : >> "$LOG") 2>/dev/null || LOG=/dev/null
+    exec $ECHOD run >> "$LOG" 2>&1
+}
+
 sync_ntp() {
     NTPSERVERS=""
     [ -r /etc/default/ntpd ] && . /etc/default/ntpd
@@ -285,7 +295,7 @@ start() {
     setup_models
 
     echo "techo5: starting echod..."
-    start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run
+    start-stop-daemon -S -b -m -p $PIDFILE -a /bin/sh -- /rom/etc/init.d/S99techo5 run-echod
     echo "techo5: started (pid $(cat $PIDFILE 2>/dev/null))"
 
     echo "techo5: starting watchdog..."
@@ -329,6 +339,9 @@ case "$1" in
         stop
         sleep 1
         start
+        ;;
+    run-echod)
+        run_echod
         ;;
     sync-ntp)
         sync_ntp

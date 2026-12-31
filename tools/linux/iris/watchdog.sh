@@ -1,18 +1,27 @@
 #!/bin/sh
-# Watchdog for echod on Iris: restarts echod if it dies or audio hangs.
+# Watchdog for echod on Iris: restarts echod if it dies, and keeps its log from filling /data.
 # Started by S99techo5 and runs in the background.
 
-ECHOD=/rom/echod
 PIDFILE=/var/run/echod.pid
 CHECK_INTERVAL=10
-HUNG_THRESHOLD=120  # seconds without new log output = hung
 
-LOGFILE=/tmp/echod.log
-LAST_SIZE=0
-HUNG_SINCE=0
+# As the Echo Dot's techo5-logs does it: over 1 MB the log is copied to echod.log.1, in place of the last one,
+# and emptied. echod has it open for appending, and goes on at its new end.
+LOGFILE=/data/techo5-linux/echod.log
+LOG_MAX=1048576
 
 log() {
-    echo "watchdog: $1"
+    echo "$(date '+%Y/%m/%d %H:%M:%S') watchdog: $1" >> "$LOGFILE"
+}
+
+limit_log() {
+    [ -f "$LOGFILE" ] || return
+    size=$(wc -c < "$LOGFILE")
+    [ "$size" -gt $LOG_MAX ] || return
+    # With no room for the copy, the log is emptied all the same.
+    cp -f "$LOGFILE" "$LOGFILE.1" || rm -f "$LOGFILE.1"
+    : > "$LOGFILE"
+    log "the log was $size bytes; the older part is in $LOGFILE.1"
 }
 
 amp_reinit() {
@@ -58,12 +67,8 @@ restart_echod() {
     amp_reinit
 
     # Start echod fresh
-    start-stop-daemon -S -b -m -p $PIDFILE -a $ECHOD -- run
+    start-stop-daemon -S -b -m -p $PIDFILE -a /bin/sh -- /rom/etc/init.d/S99techo5 run-echod
     log "echod restarted (pid $(cat $PIDFILE 2>/dev/null))"
-
-    # Reset hung detection
-    HUNG_SINCE=0
-    LAST_SIZE=0
 }
 
 # Give echod time to start up
@@ -72,41 +77,11 @@ sleep 30
 while true; do
     sleep $CHECK_INTERVAL
 
-    # Check 1: is echod alive?
+    limit_log
+
     if ! ps | grep -q "[e]chod run"; then
         log "echod is dead"
         restart_echod
         sleep 30
-        continue
-    fi
-
-    # Check 2: is echod hung? (log not growing)
-    if [ -f "$LOGFILE" ]; then
-        CUR_SIZE=$(wc -c < "$LOGFILE" 2>/dev/null || echo 0)
-        NOW=$(date +%s)
-        if [ "$CUR_SIZE" = "$LAST_SIZE" ]; then
-            if [ "$HUNG_SINCE" = "0" ]; then
-                HUNG_SINCE=$NOW
-            elif [ $((NOW - HUNG_SINCE)) -ge $HUNG_THRESHOLD ]; then
-                log "echod appears hung (no log output for ${HUNG_THRESHOLD}s)"
-                restart_echod
-                sleep 30
-                continue
-            fi
-        else
-            HUNG_SINCE=0
-            LAST_SIZE=$CUR_SIZE
-        fi
-    fi
-
-    # Check 3: is ALSA device stuck? (fuser shows echod holding it but no output)
-    # This is a lighter check - if we detect ALSA errors in the log tail, restart
-    if [ -f "$LOGFILE" ]; then
-        if tail -5 "$LOGFILE" 2>/dev/null | grep -q "underrun\|audio open error\|amp did not reach Play"; then
-            log "ALSA error detected in log"
-            restart_echod
-            sleep 30
-            continue
-        fi
     fi
 done

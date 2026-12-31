@@ -284,6 +284,6 @@ if [ -n "$PID" ]; then
 else
     echo ""
     echo "WARNING: echod is not running! Check with:"
-    echo "  adb shell 'cat /tmp/echod.log'"
+    echo "  adb shell 'tail -50 /data/techo5-linux/echod.log'"
     exit 1
 fi

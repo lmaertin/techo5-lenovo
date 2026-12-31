@@ -39,8 +39,10 @@ TECHO5's init script (`S99techo5`) runs last:
 4. Starts Bluetooth audio (BlueZ and bluez-alsa) once the controller is there, in place of the stock bluetoothd
 5. Creates Dropbear SSH symlinks and pre-generates host keys
 6. Sets up AirPlay (shairport-sync, nqptp)
-7. Starts `echod`, which takes over the display, speaker, buttons and microphones
-8. Starts a watchdog that restarts echod if it dies
+7. Starts `echod`, which takes over the display, speaker, buttons and microphones. Its log is
+   `/data/techo5-linux/echod.log`, as on an Echo Dot
+8. Starts a watchdog that restarts echod if it dies, and keeps the log to 1 MB, with the part before it in
+   `echod.log.1`
 
 ### The stock programs
 
@@ -127,7 +129,7 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `deploy.sh` | Updates echod, wake word models, AirPlay, Bluetooth, watchdog and init script, over USB or SSH (`HOST=<address>`) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
-| `watchdog.sh` | Restarts echod when it dies, and sets the amplifier up again |
+| `watchdog.sh` | Restarts echod when it dies, and sets the amplifier up again; keeps the log short |
 | `overlay/etc/techo5/device.conf` | Board identity and boot configuration, for techo5's boot scripts. The installers do not use it |
 | `overlay/etc/avahi-dbus.conf` | D-Bus policy for avahi-daemon |
 | `overlay/etc/bluealsa-dbus.conf` | D-Bus policy for bluealsa |
@@ -140,8 +142,7 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 - Tried on one unit only.
 - The stock kernel and its services leave little CPU to spare. AirPlay and Music Assistant play smoothly since their
   lead fits the clock's short playback buffer (683 ms), but a load beside them can still be heard.
-- The watchdog also means to restart an echod that hangs, by its log in `/tmp/echod.log`. Nothing writes that file
-  yet, so only one that has ended is restarted.
+- An echod that hangs is not restarted, only one that has ended.
 - No updates from Home Assistant: no release carries a build for this clock.
 - `echod/` and `echod-shared.patch` belong in techo5, where the other devices' board support is. Until they are there,
   each new techo5 release may need the patch brought up to it.

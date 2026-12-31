@@ -332,7 +332,7 @@ def main():
     if pid:
         note('echod running (PID %s)' % pid)
     else:
-        fail('echod did not start — check with: adb shell cat /tmp/echod.log')
+        fail('echod did not start — check with: adb shell tail -50 /data/techo5-linux/echod.log')
 
     backup_dir = os.path.join(a.backups, BOARD + '-' + serial)
     os.makedirs(backup_dir, exist_ok=True)
