@@ -122,8 +122,10 @@ put "$WORK/manifest" "$STAGE/manifest" && put "$SCRIPT_DIR/swap.sh" "$STAGE/swap
 echo "--- Installing (echod restarts, music stops for a moment)"
 dir=$STAGE
 STAGE= # from here on it is the clock's
-# In a session of its own, which outlives this connection.
-dev "setsid sh $dir/swap.sh >/dev/null 2>&1 </dev/null &" >/dev/null || true
+# In a session of its own, which outlives this connection. Not back before it has that (its log is there): with
+# the command, the clock's adbd ends all it left running.
+dev "setsid sh $dir/swap.sh >/dev/null 2>&1 </dev/null &
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -e $dir/log ] && break; sleep 1; done" >/dev/null || true
 
 result=
 for _ in $(seq 1 60); do

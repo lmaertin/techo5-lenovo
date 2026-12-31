@@ -5,8 +5,8 @@ reset-iris.sh in tools/linux/iris. No unit.
     python3 tools/test_install_iris.py
 
 The clock is a container (Docker) with the clock's own version of busybox, a /rom and a /data. Its adb is a
-stand-in that, as the clock's old adbd does, says nothing of a command that failed, and that can lose the
-connection or damage a file on the way. Lenovo's mount and TECHO5's init script are stand-ins too; the
+stand-in that, as the clock's old adbd does, says nothing of a command that failed and ends with a command what
+it left running, and that can lose the connection or damage a file on the way. Lenovo's mount and TECHO5's init script are stand-ins too; the
 programs are made up, with the header the installer looks at. Without Docker those tests are skipped and say so.
 """
 import contextlib
@@ -71,7 +71,7 @@ if a[:1] == ['-s']:
     a = a[2:]
 C = ['docker', 'exec', '-i', state('container')]
 if a[0] == 'shell':
-    r = subprocess.run(C + ['sh', '-c', a[1]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    r = subprocess.run(C + ['sh', '-c', 'sh -c "$1"; trap "" HUP; kill -HUP -$$', '-', a[1]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     sys.stdout.buffer.write(r.stdout.replace(b'\n', b'\r\n'))
 elif a[0] == 'push':
     data = open(a[1], 'rb').read()
@@ -228,6 +228,7 @@ printf 'ro.product.brand=Lenovo\nro.product.device=ClockIris\n' > /rom/etc/build
 echo lenovo > /rom/usr/bin/tonly_base
 printf '#!/bin/sh\n[ ! -e /state/norw ] || exit 1\necho "$2" > /state/rom\n' > /stub/mount
 printf '#!/bin/sh\nexec /bin/sleep 0.2\n' > /stub/sleep
+printf '#!/bin/sh\n/bin/sleep 0.1\nexec /bin/setsid "$@"\n' > /stub/setsid
 printf '#!/bin/sh\necho "$@" >> /state/wpa_cli\n' > /stub/wpa_cli
 printf '#!/bin/sh\necho "          inet addr:192.0.2.7  Bcast:192.0.2.255"\n' > /stub/ifconfig
 cat > /stub/mv <<'EOF'

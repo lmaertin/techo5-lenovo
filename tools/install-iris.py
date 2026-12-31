@@ -253,7 +253,12 @@ def put(clock, stage, text, to, mode):
 def swap(clock, stage):
     """Starts swap.sh in a session of its own, which outlives this connection, and waits for its outcome."""
     try:
-        clock.run('setsid sh %s/swap.sh >/dev/null 2>&1 </dev/null &' % stage)
+        # Not back before it has its session (its log is there): with the command, adbd ends all it left running.
+        status, _ = clock.run('setsid sh %s/swap.sh >/dev/null 2>&1 </dev/null &\n'
+                              'for i in 1 2 3 4 5 6 7 8 9 10; do [ -e %s/log ] && break; sleep 1; done; [ -e %s/log ]'
+                              % (stage, stage, stage))
+        if status != 0:
+            return 'nothing changed', 'the swap did not start'
     except Lost:
         pass  # it may have started; its outcome tells
     result = ''
