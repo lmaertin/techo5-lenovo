@@ -1,0 +1,15 @@
+# What TECHO5 puts on the clock, for install-iris.py and deploy.sh: mode, where the file is, where it goes.
+# Files are in inputs/iris/, or with ./ in this folder. Replaced in this order: the init script last, as without
+# it the clock starts Lenovo's system as before.
+755 echod /rom/echod
+644 models/* /rom/usr/share/techo5/models/
+755 ssh/bin/dropbearmulti /rom/usr/sbin/
+755 airplay/bin/avahi-daemon /rom/usr/sbin/
+755 airplay/bin/techo5-shairport-sync /rom/usr/local/bin/
+755 airplay/bin/techo5-nqptp /rom/usr/local/bin/
+755 bluetooth/* /rom/usr/lib/techo5-bt/
+644 ./overlay/etc/avahi-dbus.conf /rom/etc/
+644 ./overlay/etc/bluealsa-dbus.conf /rom/etc/
+644 ./overlay/etc/bluetooth-main.conf /rom/etc/
+755 ./watchdog.sh /rom/
+755 ./S99techo5 /rom/etc/init.d/

@@ -1,8 +1,8 @@
 # TECHO5 on the Lenovo Smart Clock Essential with Alexa (iris)
 
 The Lenovo Smart Clock Essential with Alexa (CD-4N342Y) is a compact voice clock: an Amlogic
-A113X AXG (four Cortex-A53 cores, 512 MB), a 7-segment LED display driven by an IS31FL3279, four
-PDM microphones (two active), a speaker behind an AD82128 (ESMT) amplifier, volume/action/alarm
+A113X AXG (four Cortex-A53 cores, 512 MB), a 7-segment LED display driven by an IS31FL3279, two
+PDM microphones, a speaker behind an AD82128 (ESMT) amplifier, volume/action/alarm
 buttons, a hardware mute switch, and an STK3311 light sensor. TECHO5 runs on it with the Dot build
 (`layout.Iris`, build tag `dot,iris`) on Lenovo's stock 4.9.113 kernel.
 
@@ -62,7 +62,7 @@ two minutes only `input_eventd` and `usb_monitor` are left. They do not use the 
 | SoC | Amlogic A113X AXG | 4× Cortex-A53 (aarch64 kernel, armhf userland) | 512 MB RAM |
 | Display | IS31FL3279 | I2C bus 0 at 0x34 | 7-segment clock + weather + 5 RGB LEDs |
 | Speaker | AD82128 (ESMT) | I2C bus 0 at 0x2d, PCM on hw:0,0 | Kernel driver: sn5805 |
-| Microphones | PDM array | hw:0,1, S32_LE, 4 channels | 2 active + 2 dead lanes |
+| Microphones | 2, PDM | hw:0,1, S32_LE, 4 channels | On the first two channels; the other two have nothing on them |
 | WiFi | BCM43430A1 (AP6212A) | SDIO | 2.4 GHz only, Broadcom's dhd driver |
 | Bluetooth | The same chip | UART /dev/ttyS1 | Attached by brcm_patchram_plus; BlueZ and bluez-alsa are newer than the stock ones, in `/rom/usr/lib/techo5-bt` |
 | Light sensor | STK3311 | I2C bus 1 at 0x48 | Ambient light + proximity via IIO |
@@ -89,16 +89,25 @@ echod talks to bluez-alsa over D-Bus, which 1.2.0 does not have. They come with 
 
 ## Installing
 
-After unlocking with [iris-unlock](https://github.com/lmaertin/iris-unlock) and building inputs:
+After unlocking with [iris-unlock](https://github.com/lmaertin/iris-unlock) and building, from the repository's top
+folder:
 
 ```bash
-cd tools/linux/iris
-./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
+python3 tools/install-iris.py --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
 ```
 
-The installer stops Alexa, deploys echod and all support files (AirPlay, Bluetooth, SSH, init script),
-configures WiFi, generates a Home Assistant encryption key, and starts echod. Add the device in
-Home Assistant as an ESPHome device using the printed key.
+The [guide](../../../docs/install-iris.md#installing) has the steps. `install-iris.py` (over USB) and `deploy.sh` (over
+USB or SSH) put the same files on the clock, the ones listed in `files`, and both leave the last step to `swap.sh`. That
+runs on the clock, and goes on if the connection is lost:
+
+1. It checks every file that arrived against its checksum. If one is damaged, nothing changes
+2. It writes them out on `/rom` beside the old ones, and reads them back. If the flash is full or fails, they are
+   removed again
+3. It stops TECHO5, and each new file takes its target's place in one step, the init script last
+4. It starts echod. If that does not stay up for ten seconds, the old files come back
+
+`tools/test_install_iris.py` runs all of this on a simulated clock (busybox in Docker), with the connection lost and the
+power cut at one step after the other.
 
 ## Building echod
 
@@ -108,10 +117,9 @@ Home Assistant as an ESPHome device using the printed key.
 ./build-echod.sh
 ```
 
-techo5's releases do not know the Iris: `go build -tags dot,iris` on one gives the Echo Dot's program. The
-script takes the release [TECHO5_VERSION](../../../TECHO5_VERSION) names, adds the files in `echod/`, and
-applies `echod-shared.patch`, which attaches them to techo5's own files. When `TECHO5_VERSION` moves on and
-the patch no longer fits, the script says so and stops. It needs Go, or else Docker.
+It builds the techo5 release [TECHO5_VERSION](../../../TECHO5_VERSION) names, or the checkout in `TECHO5_TREE`. That
+has to have the Iris's board support, or the script stops: `go build -tags dot,iris` on another gives the Echo Dot's
+program. It needs Go, or else Docker.
 
 The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 
@@ -124,8 +132,11 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `build-inputs-alpine.sh` | The recipe both of them run for all but echod, with the versions |
 | `build-echod.sh` | Builds echod for the Iris into `inputs/iris/echod`, and fetches the wake word models |
 | `fetch-models.py` | Fetches the wake word models techo5 names into `inputs/iris/models/` (run by `build-echod.sh`) |
-| `install-iris.sh` | Full installer: deploy echod, AirPlay, Bluetooth, SSH, WiFi, init script |
-| [`install-iris.py`](../../install-iris.py) | The same, with the options of the other devices' installers |
+| [`install-iris.py`](../../install-iris.py) | The installer, over USB |
+| `install-iris.sh` | Runs it |
+| `files` | What goes on the clock, and where |
+| `swap.sh` | Runs on the clock for `install-iris.py` and `deploy.sh`: checks the files, swaps them, and goes back if echod does not run |
+| [`test_install_iris.py`](../../test_install_iris.py) | Their tests |
 | `deploy.sh` | Updates echod, wake word models, AirPlay, Bluetooth, watchdog and init script, over USB or SSH (`HOST=<address>`) |
 | `reset-iris.sh` | Reset device to stock Alexa (keeps root/unlock intact) |
 | `S99techo5` | Init script for `/rom/etc/init.d/` |
@@ -134,8 +145,6 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
 | `overlay/etc/avahi-dbus.conf` | D-Bus policy for avahi-daemon |
 | `overlay/etc/bluealsa-dbus.conf` | D-Bus policy for bluealsa |
 | `overlay/etc/bluetooth-main.conf` | bluetoothd's settings |
-| `echod/` | Iris board hooks for echod (Go, build tag `dot,iris`) |
-| `echod-shared.patch` | Where they attach to techo5's own files |
 
 ## Known issues
 
@@ -144,5 +153,5 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
   lead fits the clock's short playback buffer (683 ms), but a load beside them can still be heard.
 - An echod that hangs is not restarted, only one that has ended.
 - No updates from Home Assistant: no release carries a build for this clock.
-- `echod/` and `echod-shared.patch` belong in techo5, where the other devices' board support is. Until they are there,
-  each new techo5 release may need the patch brought up to it.
+- No techo5 release has the board support yet ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)), so
+  echod has to be built from a checkout that does.

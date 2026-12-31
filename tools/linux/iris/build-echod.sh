@@ -2,11 +2,8 @@
 # build-echod.sh — build echod, TECHO5's program, for the Iris, into inputs/iris/echod, and fetch the wake
 # word models it listens with into inputs/iris/models (fetch-models.py).
 #
-# techo5's release (TECHO5_VERSION) does not know the Iris yet: building it with the tag iris alone gives the
-# Echo Dot's program, without a word. So its source is copied to build/iris-echod/, and there gets
-#   echod/                the Iris's own files
-#   echod-shared.patch    where they attach to techo5's files, and the build tags that leave the Dot's out
-# A techo5 that has them (TECHO5_TREE, or a later release) is built as it is.
+# It is built from the techo5 release TECHO5_VERSION names, or from the checkout in TECHO5_TREE. That has to have
+# the Iris's board support: without it, the tag iris gives the Echo Dot's program, without a word.
 #
 # build-inputs.sh and build-inputs-mac.sh run this. Requirements: git; python3; go, or else Docker.
 #
@@ -34,8 +31,12 @@ command -v go >/dev/null || docker info >/dev/null 2>&1 || die "needs go, or Doc
 mkdir -p "$INPUTS/iris"
 INPUTS=$(cd "$INPUTS" && pwd)
 TREE=$(bash "$REPO/tools/techo5-tree.sh")
-VERSION=$(git -C "$TREE" describe --tags --always --match 'v*' 2>/dev/null || echo dev)
+# Between two releases, v1.6.92_33-gc779dab7: Home Assistant can rank it, unlike git's own v1.6.92-33-gc779dab7.
+VERSION=$(git -C "$TREE" describe --tags --always --match 'v*' 2>/dev/null | sed 's/-/_/')
+VERSION=${VERSION:-dev}
 COMMIT=$(git -C "$TREE" rev-parse --short HEAD 2>/dev/null || echo unknown)
+[ -e "$TREE/echod/internal/layout/board_iris.go" ] ||
+    die "techo5 $VERSION does not have the Iris yet. Name a checkout that has it in TECHO5_TREE: docs/install-iris.md"
 
 python3 "$HERE/fetch-models.py" --tree "$TREE" --out "$INPUTS/iris/models"
 
@@ -43,15 +44,6 @@ B=$REPO/build/iris-echod
 rm -rf "$B/src"
 mkdir -p "$B/src" "$B/cache" "$B/mod"
 cp -R "$TREE/echod" "$B/src/echod"
-if [ -e "$TREE/echod/internal/layout/board_iris.go" ]; then
-    say "$TREE has the Iris already"
-else
-    say "adding the Iris to techo5 $VERSION"
-    # GIT_CEILING_DIRECTORIES: build/ is inside this repository, and git apply would skip what it ignores.
-    (cd "$B/src" && GIT_CEILING_DIRECTORIES=$B git apply "$HERE/echod-shared.patch") ||
-        die "echod-shared.patch does not fit techo5 $VERSION: it has to be brought up to it"
-    cp -R "$HERE/echod/." "$B/src/echod/"
-fi
 
 PKG=github.com/HuskerMinion/techo5/echod/internal/layout
 ARGS=(build -trimpath -buildvcs=false -tags dot,iris
@@ -69,4 +61,7 @@ fi
 # The Dot's program would start on the clock too, and drive none of it.
 grep -a -q 'Lenovo Smart Clock Essential (iris)' "$B/src/echod.out" || die "what was built is not the Iris's"
 install -m 755 "$B/src/echod.out" "$INPUTS/iris/echod"
+# For the installer, which checks every file against it.
+sums() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+(cd "$INPUTS/iris" && sums echod models/* > SHA256SUMS.echod)
 say "done — $INPUTS/iris/echod"

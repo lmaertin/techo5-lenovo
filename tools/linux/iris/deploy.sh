@@ -25,6 +25,8 @@ KEY=${KEY:-${TECHO5_SSH_KEY:-$HOME/.ssh/id_ed25519}}
 die() { echo "deploy: $*" >&2; exit 1; }
 
 [ -f "$BINARY" ] || die "no echod at $BINARY. Build it first: $SCRIPT_DIR/build-echod.sh"
+# The Echo Dot's program would start on the clock too, and drive none of it.
+grep -a -q 'Lenovo Smart Clock Essential (iris)' "$BINARY" || die "$BINARY is not the Iris's echod"
 [ -f "$INPUTS/models/alexa.tflite" ] || die "no wake word models in $INPUTS/models. Fetch them first: $SCRIPT_DIR/build-echod.sh"
 
 WORK=$(mktemp -d /tmp/t5.XXXXXX)
@@ -69,34 +71,27 @@ if [ -n "$HOST" ]; then
     # Not through dev: ssh may have to ask about the host key or for a passphrase, and says why it fails.
     "${SSH[@]}" true || die "no SSH connection to $HOST. Is SSH on, and your key on the clock? See docs/install-iris.md"
 fi
-BOARD=$(dev "tr -d '\\000' < /proc/device-tree/amlogic-dt-id") || die "the clock does not answer"
-case "$BOARD" in
-    axg_s420*) ;;
-    *) die "this is not an Iris: ${BOARD:-unknown board}" ;;
-esac
+# Lenovo's own name for it. The device tree only has the name of Amlogic's reference board.
+MODEL=$(dev "sed -n 's/^ro.product.device=//p' /rom/etc/build.prop 2>/dev/null; true") || die "the clock does not answer"
+[ "$MODEL" = ClockIris ] || die "this is not a Smart Clock Essential with Alexa (iris): ${MODEL:-unknown device}"
 dev "[ -x /rom/etc/init.d/S99techo5 ]" || die "techo5 is not installed on this clock yet: run install-iris.sh"
 
 # --- What differs ---
 # One line a file: where it is here, its mode, where it goes.
-{
-    echo "$BINARY|755|/rom/echod"
-    for f in "$INPUTS"/models/*; do
-        echo "$f|644|/rom/usr/share/techo5/models/$(basename "$f")"
-    done
-    # As far as they are built (build-inputs.sh, build-inputs-mac.sh).
-    for f in avahi-daemon:/rom/usr/sbin techo5-shairport-sync:/rom/usr/local/bin techo5-nqptp:/rom/usr/local/bin; do
-        [ ! -f "$INPUTS/airplay/bin/${f%%:*}" ] || echo "$INPUTS/airplay/bin/${f%%:*}|755|${f#*:}/${f%%:*}"
-    done
-    if [ -f "$INPUTS/bluetooth/bluealsa" ]; then
-        for f in "$INPUTS"/bluetooth/*; do
-            echo "$f|755|/rom/usr/lib/techo5-bt/$(basename "$f")"
-        done
-        echo "$SCRIPT_DIR/overlay/etc/bluealsa-dbus.conf|644|/rom/etc/bluealsa-dbus.conf"
-        echo "$SCRIPT_DIR/overlay/etc/bluetooth-main.conf|644|/rom/etc/bluetooth-main.conf"
-    fi
-    echo "$SCRIPT_DIR/watchdog.sh|755|/rom/watchdog.sh"
-    echo "$SCRIPT_DIR/S99techo5|755|/rom/etc/init.d/S99techo5"
-} >"$WORK/files"
+while read -r mode from to; do
+    case "$mode" in ''|'#'*) continue;; esac
+    case "$from" in
+        ssh/*) continue;; # this may run over it
+        echod) echo "$BINARY|$mode|$to"; continue;;
+        ./*) from=$SCRIPT_DIR/${from#./};;
+        *) from=$INPUTS/$from;;
+    esac
+    case "$from" in
+        */\*) for f in "${from%/\*}"/*; do [ ! -f "$f" ] || echo "$f|$mode|$to$(basename "$f")"; done;;
+        # As far as they are built (build-inputs.sh, build-inputs-mac.sh).
+        *) [ ! -f "$from" ] || echo "$from|$mode|$to$(basename "$from")";;
+    esac
+done <"$SCRIPT_DIR/files" >"$WORK/files"
 
 dev "sha256sum $(cut -d'|' -f3 "$WORK/files" | tr '\n' ' ') 2>/dev/null; true" >"$WORK/there" || die "the connection was lost"
 : >"$WORK/manifest"
@@ -114,94 +109,6 @@ if [ "$n" = 0 ]; then
     exit 0
 fi
 
-# --- The clock's part ---
-cat >"$WORK/install.sh" <<'EOF'
-#!/bin/sh
-# Runs on the clock, in the directory with the files (deploy.sh): manifest has a line for each, its number
-# here, checksum, mode and target.
-cd "${0%/*}" || exit 1
-exec >log 2>&1 </dev/null
-umask 022
-NEW=/rom/.techo5-new
-OLD=/rom/.techo5-old
-INIT=/rom/etc/init.d/S99techo5
-
-rom_ro() {
-    sync
-    # / is an overlay over /rom, and keeps the files replaced there: /rom would stay writable, and the old
-    # init script would run.
-    # Refused while a program still has a replaced file open.
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-        echo 2 > /proc/sys/vm/drop_caches
-        mount -o remount,ro /rom && return
-        sleep 1
-    done
-    echo "/rom is still writable, until the next reboot"
-}
-finish() {
-    echo "$1" > result.new
-    mv result.new result
-    exit
-}
-good() { [ "$(sha256sum < "$1" | cut -d' ' -f1)" = "$2" ]; }
-# Up, and still the same process a while later.
-echod_up() {
-    sleep 3
-    pid=$(pidof echod) || return 1
-    sleep 7
-    [ "$(pidof echod)" = "$pid" ]
-}
-
-while read -r n sum mode to; do
-    good "$n" "$sum" || { echo "$to arrived damaged"; finish "nothing changed"; }
-done < manifest
-
-mount -o remount,rw /rom || { echo "/rom cannot be written"; finish "nothing changed"; }
-rm -rf $NEW $OLD
-mkdir -p $NEW $OLD
-while read -r n sum mode to; do
-    # Read back, for a full or failing flash.
-    if ! { cp "$n" $NEW/"$n" && chmod "$mode" $NEW/"$n" && good $NEW/"$n" "$sum"; }; then
-        echo "$to could not be written"
-        rm -rf $NEW $OLD
-        rom_ro
-        finish "nothing changed"
-    fi
-done < manifest
-sync
-
-$INIT stop
-# An init script from before it did so itself leaves these running, with the script open.
-for pid in $(ps | grep -E "S99techo5 (keep-alexa-off|sync-ntp)" | grep -v grep | awk '{print $1}'); do
-    kill "$pid"
-done
-killall -q avahi-daemon techo5-shairport-sync techo5-nqptp
-while read -r n sum mode to; do
-    mkdir -p "${to%/*}"
-    [ ! -e "$to" ] || ln "$to" $OLD/"$n"
-    mv -f $NEW/"$n" "$to"
-done < manifest
-rom_ro
-$INIT start
-
-if echod_up; then
-    r=updated
-else
-    echo "the new echod does not stay up"
-    $INIT stop
-    mount -o remount,rw /rom
-    while read -r n sum mode to; do
-        if [ -e $OLD/"$n" ]; then mv -f $OLD/"$n" "$to"; else rm -f "$to"; fi
-    done < manifest
-    rom_ro
-    $INIT start
-    if echod_up; then r="went back"; else r="echod is down"; fi
-fi
-mount -o remount,rw /rom && rm -rf $NEW $OLD
-rom_ro
-finish "$r"
-EOF
-
 # --- Send ---
 # A directory only root can write to: what is in it will run as root.
 STAGE=$(dev "umask 077; mktemp -d /tmp/techo5-deploy.XXXXXX" | tr -d '\n') || die "no room in the clock's memory"
@@ -209,14 +116,14 @@ while IFS='|' read -r i from to <&3; do
     echo "--- Sending $to ($(du -h "$from" | cut -f1 | tr -d ' '))"
     put "$from" "$STAGE/$i" || die "the connection was lost. Nothing was changed on the clock"
 done 3<"$WORK/send"
-put "$WORK/manifest" "$STAGE/manifest" && put "$WORK/install.sh" "$STAGE/install.sh" ||
+put "$WORK/manifest" "$STAGE/manifest" && put "$SCRIPT_DIR/swap.sh" "$STAGE/swap.sh" ||
     die "the connection was lost. Nothing was changed on the clock"
 
 echo "--- Installing (echod restarts, music stops for a moment)"
 dir=$STAGE
 STAGE= # from here on it is the clock's
 # In a session of its own, which outlives this connection.
-dev "setsid sh $dir/install.sh >/dev/null 2>&1 </dev/null &" >/dev/null || true
+dev "setsid sh $dir/swap.sh >/dev/null 2>&1 </dev/null &" >/dev/null || true
 
 result=
 for _ in $(seq 1 60); do
@@ -230,6 +137,7 @@ STAGE=$dir
 
 case "$result" in
     updated) echo "--- Updated, echod running (PID $(dev "pidof echod" | tr -d '\n'))" ;;
+    busy) die "another update or install is still running on the clock. Wait a minute, and run this again" ;;
     "went back") die "the new version does not run. The clock is back on the old one" ;;
     *) die "$result" ;;
 esac

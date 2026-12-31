@@ -26,52 +26,74 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 ## Building
 
-Build echod and the AirPlay, Bluetooth and SSH programs first. It takes several minutes:
+Build echod and the AirPlay, Bluetooth and SSH programs first. It takes several minutes.
+
+No techo5 release has this clock's board support yet ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)).
+Until one does, get a techo5 that has it, and name it in `TECHO5_TREE`:
 
 ```bash
-cd tools/linux/iris
-./build-inputs.sh        # on Linux
-./build-inputs-mac.sh    # on macOS
+git clone -b iris-board-support https://github.com/lmaertin/techo5.git ../techo5-iris-board
+export TECHO5_TREE="$PWD/../techo5-iris-board"
+```
+
+Then, from the repository's top folder:
+
+```bash
+tools/linux/iris/build-inputs.sh        # on Linux
+tools/linux/iris/build-inputs-mac.sh    # on macOS
 ```
 
 This builds echod for the clock, and shairport-sync, nqptp, avahi and Dropbear inside Alpine armv7, all
-from source and static. BlueZ and bluez-alsa, for Bluetooth, are Alpine's own. Outputs land in `inputs/iris/`.
+from source and static. BlueZ and bluez-alsa, for Bluetooth, are Alpine's own. Outputs land in `inputs/iris/`,
+with their checksums, which the installer checks them against.
 
 Both scripts run the same recipe. The Linux one was tried in Debian 13 on an ARM computer, and gave the same files as
 the macOS one, byte for byte. It has not been run on an x86 computer yet.
 
 ## Installing
 
-Connect the clock over USB (ADB) and run:
+Connect the clock over USB (ADB) and run, from the repository's top folder:
 
 ```bash
-cd tools/linux/iris
-./install-iris.sh --name "Kitchen Clock"
+python3 tools/install-iris.py --name "Kitchen Clock"
 ```
 
-With WiFi credentials (so the clock connects without Home Assistant):
+With Wi-Fi (so the clock connects without Home Assistant):
 
 ```bash
-./install-iris.sh --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
+python3 tools/install-iris.py --name "Kitchen Clock" --wifi "MyNetwork"   # asks for the passphrase
 ```
+
+`--dry-run` checks everything and changes nothing. `--help` lists the other options, such as `--ssh-key`.
+`tools/linux/iris/install-iris.sh` takes the same ones.
 
 The installer:
 
-1. Stops the stock Alexa services and Lenovo daemons, and blocks the stock firmware updates
-2. Mounts `/rom` read-write and deploys:
+1. Checks that every file is there, as it was built, and for this clock, and that the device is one: Lenovo's
+   system on it has to call itself `ClockIris`. If not, it stops, and nothing was changed
+2. Asks for what it needs, and saves the Home Assistant key in `backups/iris-<serial>/`
+3. Stops Alexa on a first install, and sends what differs to the clock's memory
+4. Writes the name, the key and the Wi-Fi
+5. Has the clock check what arrived, write it out beside the old files, and check it again. Only then it swaps them:
    - `echod` to `/rom/echod`
    - Wake word models to `/rom/usr/share/techo5/models/` (copied to `/data` when echod starts)
    - AirPlay programs (shairport-sync, nqptp, avahi) to `/rom/usr/local/bin/` and `/rom/usr/sbin/`
    - Bluetooth programs (BlueZ, bluez-alsa) to `/rom/usr/lib/techo5-bt/`
    - Dropbear SSH binary to `/rom/usr/sbin/`
-   - Init script to `/rom/etc/init.d/S99techo5`
    - Watchdog to `/rom/watchdog.sh`
-3. Generates a Home Assistant encryption key (backed up to `backups/<serial>/`)
-4. Configures WiFi if credentials were given
-5. Starts echod
+   - Init script to `/rom/etc/init.d/S99techo5`, last
+6. Starts echod, and sees that it stays up. If not, the old files come back, or, on a first install, TECHO5's are
+   removed
 
-`python3 tools/install-iris.py`, from the repository's top folder, does the same, with the options of the other
-devices' installers: `--ssh-key`, `--dry-run`, `--for-someone-else`. `--help` lists them.
+### If it is stopped halfway
+
+Run it again: it sends only what is missing.
+
+- **The cable comes off, or you press Ctrl+C, before step 5**: TECHO5's files on the clock are as they were. After a
+  first install that got no further, restart the clock and Alexa is back.
+- **During step 5**: the clock goes on by itself.
+- **The power goes during step 5**: each file is the old one or the new one, never part of one. On a first install the
+  clock starts Lenovo's system, as the init script comes last.
 
 ## Adding to Home Assistant
 
@@ -79,7 +101,7 @@ After installation, the clock advertises itself over mDNS. In Home Assistant:
 
 1. Go to **Settings → Devices & Services → ESPHome**
 2. The clock should appear as a discovered device
-3. Enter the encryption key printed by the installer (also in `backups/<serial>/home-assistant.key`)
+3. Enter the encryption key printed by the installer (also in `backups/iris-<serial>/home-assistant.key`)
 
 ### Weather
 
@@ -134,7 +156,7 @@ HOST=<the clock's address> ./deploy.sh     # over SSH, without a cable
 ```
 
 It sends echod, the wake word models, AirPlay's and Bluetooth's programs, the watchdog and the init script, and only
-those that differ from what the clock has. SSH's own program comes with `install-iris.sh` only.
+those that differ from what the clock has. SSH's own program comes with the installer only.
 
 Over SSH, the clock has to have SSH on and your key (see [SSH access](#ssh-access)). `KEY` names another key than
 `~/.ssh/id_ed25519`. The first time, `ssh` shows the clock's fingerprint and asks whether to trust it.
@@ -158,8 +180,7 @@ cd tools/linux/iris
 ```
 
 This removes all techo5 files from `/rom`, clears the data overlay, and reboots.
-The stock Alexa services start again, and with them the stock firmware updates. You can re-run `install-iris.sh` any
-time.
+The stock Alexa services start again, and with them the stock firmware updates. You can install again any time.
 
 ## Troubleshooting
 

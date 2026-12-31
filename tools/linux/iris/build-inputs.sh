@@ -133,6 +133,7 @@ for f in airplay/bin/techo5-shairport-sync airplay/bin/techo5-nqptp airplay/bin/
 done
 rm -rf "$OUT/bluetooth"
 cp -R "$R/out/bluetooth" "$OUT/bluetooth"
+install -m 644 "$R/out/SHA256SUMS.programs" "$OUT/SHA256SUMS.programs"
 # An earlier version of this script put musl libraries here, and the installers push whatever there is.
 rm -f "$OUT/airplay/lib/"*.so*
 

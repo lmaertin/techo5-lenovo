@@ -30,6 +30,12 @@ if ! adb get-state >/dev/null 2>&1; then
     exit 1
 fi
 SERIAL=$(adb get-serialno 2>/dev/null)
+# Another device would lose files of its own.
+MODEL=$(adb shell "sed -n 's/^ro.product.device=//p' /rom/etc/build.prop 2>/dev/null" </dev/null | tr -d '\r\n')
+if [ "$MODEL" != ClockIris ]; then
+    echo "ERROR: this is not a Smart Clock Essential with Alexa (iris): ${MODEL:-unknown device}"
+    exit 1
+fi
 
 echo "This will remove all techo5 files from Iris ($SERIAL) and restore stock Alexa."
 echo "ADB root access will NOT be affected."

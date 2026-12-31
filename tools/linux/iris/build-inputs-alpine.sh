@@ -188,4 +188,5 @@ for b in bluetoothd bluealsa; do
 done
 
 say "checksums:"
-(cd "$OUT" && sha256sum airplay/bin/* ssh/bin/* bluetooth/*)
+# For the installer too, which checks every file against it.
+(cd "$OUT" && sha256sum airplay/bin/* ssh/bin/* bluetooth/* | tee SHA256SUMS.programs)
