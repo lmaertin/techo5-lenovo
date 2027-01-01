@@ -28,13 +28,17 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 Build echod and the AirPlay, Bluetooth and SSH programs first. It takes several minutes.
 
-No techo5 release has this clock's board support yet ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)).
-Until one does, get a techo5 that has it, and name it in `TECHO5_TREE`:
+techo5 has this clock's board support ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)), but no release
+with it is out yet. Until this repository builds with one ([TECHO5_VERSION](../TECHO5_VERSION)), get a techo5 that has it,
+and name it in `TECHO5_TREE`:
 
 ```bash
-git clone -b iris-board-support https://github.com/lmaertin/techo5.git ../techo5-iris-board
-export TECHO5_TREE="$PWD/../techo5-iris-board"
+git clone -b iris-audio https://github.com/lmaertin/techo5.git ../techo5-iris
+export TECHO5_TREE="$PWD/../techo5-iris"
 ```
+
+That branch is techo5's `main` with this clock's echo cancellation, a working **Microphone gain**, and **Bass** and
+**Treble**, which `main` does not have yet.
 
 Then, from the repository's top folder:
 
@@ -124,6 +128,8 @@ data:
 - Music playback via Music Assistant (sendspin streaming)
 - AirPlay 1 and AirPlay 2 streaming, with the **AirPlay** switch in Home Assistant
 - Bluetooth: play from a phone to the clock ([below](#bluetooth))
+- Echo cancellation, so the wake word is heard over music and replies, and **Bass** and **Treble** in Home Assistant
+  ([from the branch above](#building))
 - Volume control (physical buttons and from Home Assistant / AirPlay)
 - Buttons: volume, the action button (hold it for five seconds for Bluetooth pairing), and the alarm button, which
   snoozes
@@ -197,6 +203,21 @@ them for an issue.
 **No sound after a crash**: The AD82128 amplifier sometimes enters a corrupt state after echod
 crashes. The watchdog (`watchdog.sh`) re-initialises the amp registers before restarting echod.
 If sound is still missing after a watchdog restart, power-cycle the clock.
+
+### The wake word is missed
+
+Up close it is heard well. From further away the room's echo gets in the way, most of all in a tiled one. In Home
+Assistant, under the clock's settings:
+
+1. Check that **Microphone echo cancellation** and **Microphone leveling** are on, and **Microphone gain** is at 20.
+   **Microphone noise reduction** helps against a fan, and can stay off otherwise.
+2. Lower **Wake word threshold** from 0.85 to 0.75, or to 0.70. If the clock then wakes by itself, go back up a little.
+3. Try another wake word, or put the clock nearer and not into a corner.
+
+The log has a line for each time it was close: `wake near miss`, with the score it reached (`peak`) and the one it
+needed (`cutoff`).
+
+### Other problems
 
 **The clock does not join the Wi-Fi**: it sees 2.4 GHz networks only.
 

@@ -62,12 +62,37 @@ two minutes only `input_eventd` and `usb_monitor` are left. They do not use the 
 | SoC | Amlogic A113X AXG | 4× Cortex-A53 (aarch64 kernel, armhf userland) | 512 MB RAM |
 | Display | IS31FL3279 | I2C bus 0 at 0x34 | 7-segment clock + weather + 5 RGB LEDs |
 | Speaker | AD82128 (ESMT) | I2C bus 0 at 0x2d, PCM on hw:0,0 | Kernel driver: sn5805 |
-| Microphones | 2, PDM | hw:0,1, S32_LE, 4 channels | On the first two channels; the other two have nothing on them |
+| Microphones | 2, PDM | hw:0,1, S32_LE, 4 channels | On the first two channels; the other two have nothing on them ([sound](#sound)) |
 | WiFi | BCM43430A1 (AP6212A) | SDIO | 2.4 GHz only, Broadcom's dhd driver |
 | Bluetooth | The same chip | UART /dev/ttyS1 | Attached by brcm_patchram_plus; BlueZ and bluez-alsa are newer than the stock ones, in `/rom/usr/lib/techo5-bt` |
 | Light sensor | STK3311 | I2C bus 1 at 0x48 | Ambient light + proximity via IIO |
 | Buttons | 4× GPIO | Vol- (417), Vol+ (418), Action (504), Alarm (411) | |
 | Mute switch | Hardware | Back of device | Cuts mic + display mute icon, not readable in software |
+
+## Sound
+
+This is echod's part, in techo5 (`device_iris.go`, `eq_iris.go`). techo5's
+`main` does not have all of it yet: [the branch the guide names](../../../docs/install-iris.md#building) does.
+
+**Microphones.** Samples fill all 32 bits, and a quiet room reads -79 dBFS. echod brings them up 12 dB, and **Microphone
+gain** moves that. More would leave no room for the clock's own sound, which reaches the microphones about 4 dB over
+what the speaker is sent.
+
+**Echo cancellation.** echod takes what the clock plays out of what its microphones hear, so that the wake word is heard
+over music and replies. It goes by its own copy of the sound. The card has a loopback too, `hw:0,2`, which Lenovo's
+system records, but at 16 kHz that folds everything above 8 kHz back into the speech. Measured on one clock with noise:
+
+| Reference | Echo taken off |
+| --- | --- |
+| The card's loopback, best possible filter | 13 dB |
+| echod's own copy, best possible filter of the same length | 23 dB |
+| echod's own copy, its canceller after a few seconds | 20 to 23 dB |
+
+Only the **Built-in** canceller is there. WebRTC's needs a helper program that is not built for this clock.
+
+**Speaker.** An EQ made for this speaker is always on. It is close to the stock firmware's, within about 1.5 dB, and
+takes down the speaker's resonance at 2 kHz. **Bass** and **Treble** in Home Assistant work on top of it. **Speaker EQ**
+and **Clearer speech** are not offered: they belong to the Echo devices' tuning.
 
 ## Building
 
@@ -153,5 +178,8 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
   lead fits the clock's short playback buffer (683 ms), but a load beside them can still be heard.
 - An echod that hangs is not restarted, only one that has ended.
 - No updates from Home Assistant: no release carries a build for this clock.
-- No techo5 release has the board support yet ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)), so
-  echod has to be built from a checkout that does.
+- The wake word is harder to catch from across a room that echoes, such as a bathroom. A lower **Wake word threshold**
+  helps ([guide](../../../docs/install-iris.md#the-wake-word-is-missed)).
+- No techo5 release has the board support yet, only its `main` ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)),
+  so echod has to be built from a checkout ([guide](../../../docs/install-iris.md#building)). In `main` the microphones are
+  cut off at full scale, **Microphone gain** does nothing, and there is no echo cancellation, **Bass** or **Treble**.
