@@ -384,11 +384,11 @@ def main(argv=None):
     if a.wifi:
         if a.wifi_passphrase_file:
             with open(os.path.expanduser(a.wifi_passphrase_file), encoding='utf-8') as f:
-                passphrase = f.read().rstrip('\r\n')
+                wifi = wifi_conf(a.wifi, f.read().rstrip('\r\n'))
         else:
-            passphrase = ask_wifi(a.wifi)
+            wifi = ask_wifi(a.wifi)
         # The file the clock's wpa_supplicant is started with (S42wifi), with the name and key in hex.
-        lines = ''.join('\t%s\n' % line for line in wifi_conf(a.wifi, passphrase).splitlines())
+        lines = ''.join('\t%s\n' % line for line in wifi.splitlines())
         settings.append(('ctrl_interface=/var/run/wpa_supplicant\nap_scan=1\nupdate_config=1\n\n'
                          'network={\n%s\tkey_mgmt=WPA-PSK\n}\n' % lines, '/etc/wpa_supplicant.conf', '600'))
         note('Wi-Fi: %s' % a.wifi)

@@ -71,8 +71,7 @@ two minutes only `input_eventd` and `usb_monitor` are left. They do not use the 
 
 ## Sound
 
-This is echod's part, in techo5 (`device_iris.go`, `eq_iris.go`). techo5's
-`main` does not have all of it yet: [the branch the guide names](../../../docs/install-iris.md#building) does.
+This is echod's part, in techo5 (`device_iris.go`, `eq_iris.go`), since v1.6.94.
 
 **Microphones.** Samples fill all 32 bits, and a quiet room reads -79 dBFS. echod brings them up 12 dB, and **Microphone
 gain** moves that. More would leave no room for the clock's own sound, which reaches the microphones about 4 dB over
@@ -178,6 +177,3 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
   lead fits the clock's short playback buffer (683 ms), but a load beside them can still be heard.
 - An echod that hangs is not restarted, only one that has ended.
 - No updates from Home Assistant: no release carries a build for this clock.
-- No techo5 release has the board support yet, only its `main` ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)),
-  so echod has to be built from a checkout ([guide](../../../docs/install-iris.md#building)). In `main` the microphones are
-  cut off at full scale, **Microphone gain** does nothing, and there is no echo cancellation, **Bass** or **Treble**.

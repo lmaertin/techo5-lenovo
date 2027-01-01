@@ -226,7 +226,15 @@ class Clock(Tree):
         self.sh(r'''mkdir -p /stub /state /rom/etc/init.d /rom/usr/bin /data/misc
 printf 'ro.product.brand=Lenovo\nro.product.device=ClockIris\n' > /rom/etc/build.prop
 echo lenovo > /rom/usr/bin/tonly_base
-printf '#!/bin/sh\n[ ! -e /state/norw ] || exit 1\necho "$2" > /state/rom\n' > /stub/mount
+cat > /stub/mount <<'EOF'
+#!/bin/sh
+[ ! -e /state/norw ] || exit 1
+# As the kernel does: not read-only while a program has a file open that was deleted or replaced.
+if [ "$2" = remount,ro ] && ls -l /proc/[0-9]*/fd 2>/dev/null | grep -q -e '-> /rom/.* (deleted)'; then
+    exit 1
+fi
+echo "$2" > /state/rom
+EOF
 printf '#!/bin/sh\nexec /bin/sleep 0.2\n' > /stub/sleep
 printf '#!/bin/sh\n/bin/sleep 0.1\nexec /bin/setsid "$@"\n' > /stub/setsid
 printf '#!/bin/sh\necho "$@" >> /state/wpa_cli\n' > /stub/wpa_cli
@@ -346,6 +354,19 @@ class OnTheClock(Clock):
         self.assertIn('reconfigure', self.sh('cat /state/wpa_cli'))
         self.assertIn('192.0.2.7', out)
         self.sh('[ ! -e /data/misc/techo5 ]')
+
+    def test_wifi_passphrase_typed_in(self):
+        pw = os.path.join(self.dir, 'pw')
+        write(pw, 'correct horse\n')
+        self.install('--wifi', 'My Net', '--wifi-passphrase-file', pw)
+        from_file = self.sh('cat /etc/wpa_supplicant.conf; rm /etc/wpa_supplicant.conf')
+        with mock.patch('getpass.getpass', return_value='correct horse') as asked:
+            out = self.install('--wifi', 'My Net')
+        asked.assert_called_once()
+        self.assertEqual(self.sh('cat /etc/wpa_supplicant.conf'), from_file)
+        self.assertNotIn('correct horse', out + ''.join(self.calls()))
+        with mock.patch('getpass.getpass', return_value='short'):
+            self.refused('--wifi', 'My Net', says='a WPA passphrase is 8 to 63 characters')
 
     def test_let_home_assistant_add(self):
         out = self.install('--let-home-assistant-add')
@@ -543,6 +564,42 @@ class OnTheClock(Clock):
         self.assertEqual(st, 0, out)
         self.assertEqual(self.on_clock(), {})
         self.assertEqual(self.sh('cat /rom/usr/bin/tonly_base; ls /data/misc'), 'lenovo')
+        self.assertEqual(self.sh('cat /state/rom'), 'remount,ro')
+
+    def test_reset_while_the_init_scripts_helpers_run(self):
+        self.install()
+        with open(os.path.join(ii.HERE, 'linux', 'iris', 'S99techo5'), 'rb') as f:  # the real one
+            subprocess.run(['docker', 'exec', '-i', self.container, 'sh', '-c', 'cat > /rom/etc/init.d/S99techo5'],
+                           input=f.read(), check=True)
+        # It waits for a network, which there is none of here, with the script open.
+        self.sh('mkdir -p /data/overlay/upper/etc; start-stop-daemon -S -q -b -m -p /run/techo5-ntp.pid -a /bin/sh -- '
+                '/rom/etc/init.d/S99techo5 sync-ntp; /bin/sleep 0.5; ps | grep -q "[S]99techo5 sync-ntp"')
+        st, out = self.script('reset-iris.sh', '--no-reboot', stdin='y\n')
+        self.assertEqual(st, 0, out)
+        self.assertEqual(self.sh('ps | grep "[S]99techo5"', check=False), '')
+        self.assertEqual(self.sh('cat /state/rom'), 'remount,ro')
+        self.assertEqual(self.on_clock(), {})
+        self.assertEqual(self.sh('ls /data/overlay/upper'), '')
+
+    def test_reset_when_rom_stays_writable(self):
+        self.install()
+        # Somebody else's program, which nothing here stops.
+        self.sh('mkdir -p /data/overlay/upper/etc; /bin/sleep 300 < /rom/watchdog.sh > /dev/null 2>&1 &')
+        st, out = self.script('reset-iris.sh', '--no-reboot', stdin='y\n')
+        self.assertEqual(st, 0, out)
+        self.assertIn('still writable, until the next reboot', out)
+        self.assertEqual(self.on_clock(), {})
+        self.assertEqual(self.sh('ls /data/overlay/upper'), '')
+
+    def test_reset_when_rom_is_not_writable(self):
+        self.install()
+        old = self.on_clock()
+        self.sh('mkdir -p /data/overlay/upper/etc; touch /state/norw')
+        st, out = self.script('reset-iris.sh', '--no-reboot', stdin='y\n')
+        self.assertNotEqual(st, 0)
+        self.assertIn('/rom cannot be written', out)
+        self.assertEqual(self.on_clock(), old)
+        self.sh('[ -d /data/overlay/upper/etc ]')
 
 
 class FullFlash(Clock):

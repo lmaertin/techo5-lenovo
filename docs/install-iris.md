@@ -28,27 +28,15 @@ The Iris runs Buildroot (not Android). To install TECHO5, you need:
 
 Build echod and the AirPlay, Bluetooth and SSH programs first. It takes several minutes.
 
-techo5 has this clock's board support ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)), but no release
-with it is out yet. Until this repository builds with one ([TECHO5_VERSION](../TECHO5_VERSION)), get a techo5 that has it,
-and name it in `TECHO5_TREE`:
-
-```bash
-git clone -b iris-audio https://github.com/lmaertin/techo5.git ../techo5-iris
-export TECHO5_TREE="$PWD/../techo5-iris"
-```
-
-That branch is techo5's `main` with this clock's echo cancellation, a working **Microphone gain**, and **Bass** and
-**Treble**, which `main` does not have yet.
-
-Then, from the repository's top folder:
+From the repository's top folder:
 
 ```bash
 tools/linux/iris/build-inputs.sh        # on Linux
 tools/linux/iris/build-inputs-mac.sh    # on macOS
 ```
 
-This builds echod for the clock, and shairport-sync, nqptp, avahi and Dropbear inside Alpine armv7, all
-from source and static. BlueZ and bluez-alsa, for Bluetooth, are Alpine's own. Outputs land in `inputs/iris/`,
+This builds echod for the clock, from the techo5 release [TECHO5_VERSION](../TECHO5_VERSION) names, and
+shairport-sync, nqptp, avahi and Dropbear inside Alpine armv7, all from source and static. BlueZ and bluez-alsa, for Bluetooth, are Alpine's own. Outputs land in `inputs/iris/`,
 with their checksums, which the installer checks them against.
 
 Both scripts run the same recipe. The Linux one was tried in Debian 13 on an ARM computer, and gave the same files as
@@ -129,7 +117,6 @@ data:
 - AirPlay 1 and AirPlay 2 streaming, with the **AirPlay** switch in Home Assistant
 - Bluetooth: play from a phone to the clock ([below](#bluetooth))
 - Echo cancellation, so the wake word is heard over music and replies, and **Bass** and **Treble** in Home Assistant
-  ([from the branch above](#building))
 - Volume control (physical buttons and from Home Assistant / AirPlay)
 - Buttons: volume, the action button (hold it for five seconds for Bluetooth pairing), and the alarm button, which
   snoozes
@@ -201,7 +188,7 @@ It names networks, addresses and devices. The diagnostics on the setup page have
 them for an issue.
 
 **No sound after a crash**: The AD82128 amplifier sometimes enters a corrupt state after echod
-crashes. The watchdog (`watchdog.sh`) re-initialises the amp registers before restarting echod.
+crashes. The watchdog (`watchdog.sh`) re-initializes the amp registers before restarting echod.
 If sound is still missing after a watchdog restart, power-cycle the clock.
 
 ### The wake word is missed

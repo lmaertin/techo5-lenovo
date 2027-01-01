@@ -49,6 +49,9 @@ echo "--- Resetting Iris ($SERIAL) to stock..."
 
 # Stop techo5 services first so /rom is not busy
 echo "    Stopping techo5 services..."
+# The init script's own stop ends its helpers too. They hold the script open, and /rom could not go back to
+# read-only once it is deleted.
+adb shell "[ ! -x /rom/etc/init.d/S99techo5 ] || /rom/etc/init.d/S99techo5 stop >/dev/null 2>&1; true"
 adb shell "killall -q echod 2>/dev/null; true"
 adb shell "for pid in \$(ps | grep watchdog.sh | grep -v grep | awk '{print \$1}'); do kill \$pid 2>/dev/null; done; true"
 adb shell "killall -q techo5-shairport-sync techo5-nqptp avahi-daemon nqptp dropbear bluetoothd bluealsa 2>/dev/null; true"
@@ -56,7 +59,11 @@ sleep 2
 
 # Remount /rom writable
 echo "    Remounting /rom read-write..."
-adb shell "mount -o remount,rw /rom"
+# The clock's adb does not pass on whether a command failed, so this goes by what it says.
+if [ "$(adb shell "mount -o remount,rw /rom 2>/dev/null && echo writable" </dev/null | tr -d '\r\n')" != writable ]; then
+    echo "ERROR: /rom cannot be written. Nothing was removed; restart the clock and try again."
+    exit 1
+fi
 
 # Remove techo5 files from /rom
 echo "    Removing techo5 files from /rom..."
@@ -69,8 +76,15 @@ adb shell "rm -rf /rom/usr/lib/airplay"
 adb shell "rm -rf /rom/usr/lib/techo5-bt"
 adb shell "rm -f /rom/etc/avahi-dbus.conf /rom/etc/bluealsa-dbus.conf /rom/etc/bluetooth-main.conf"
 
-# Remount /rom read-only
-adb shell "mount -o remount,ro /rom"
+# Back to read-only, as swap.sh does it: refused while a program still has a deleted file open. The reset goes on
+# either way.
+adb shell "sync
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    echo 2 > /proc/sys/vm/drop_caches
+    mount -o remount,ro /rom && exit
+    sleep 1
+done 2>/dev/null
+echo '    /rom is still writable, until the next reboot'" || true
 
 # Clear data overlay and techo5 state
 echo "    Clearing data overlay and techo5 state..."
