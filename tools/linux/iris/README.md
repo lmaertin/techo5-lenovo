@@ -178,8 +178,6 @@ The Iris userspace is armhf (32-bit ARM) despite the aarch64 kernel.
   lead fits the clock's short playback buffer (683 ms), but a load beside them can still be heard.
 - An echod that hangs is not restarted, only one that has ended.
 - No updates from Home Assistant: no release carries a build for this clock.
-- The wake word is harder to catch from across a room that echoes, such as a bathroom. A lower **Wake word threshold**
-  helps ([guide](../../../docs/install-iris.md#the-wake-word-is-missed)).
 - No techo5 release has the board support yet, only its `main` ([techo5#1436](https://github.com/HuskerMinion/techo5/pull/1436)),
   so echod has to be built from a checkout ([guide](../../../docs/install-iris.md#building)). In `main` the microphones are
   cut off at full scale, **Microphone gain** does nothing, and there is no echo cancellation, **Bass** or **Treble**.

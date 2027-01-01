@@ -206,8 +206,7 @@ If sound is still missing after a watchdog restart, power-cycle the clock.
 
 ### The wake word is missed
 
-Up close it is heard well. From further away the room's echo gets in the way, most of all in a tiled one. In Home
-Assistant, under the clock's settings:
+In Home Assistant, under the clock's settings:
 
 1. Check that **Microphone echo cancellation** and **Microphone leveling** are on, and **Microphone gain** is at 20.
    **Microphone noise reduction** helps against a fan, and can stay off otherwise.
